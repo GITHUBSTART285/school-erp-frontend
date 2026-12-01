@@ -1,0 +1,1 @@
+export const formatLakh = (n: number) => `₹${(n / 100000).toFixed(1)}L`;
