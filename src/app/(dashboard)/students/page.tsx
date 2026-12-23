@@ -1,7 +1,7 @@
 ﻿import { Suspense } from "react";
 import type { Metadata } from "next";
-import { StudentsManager } from "@/components/students/students-manager";
-import { getStudents } from "@/services/students.queries";
+import { StudentsManager } from "@/features/students/components/students-manager";
+import { getStudents } from "@/features/students/services/students.queries";
 
 export const metadata: Metadata = {
   title: "Students",

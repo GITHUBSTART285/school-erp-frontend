@@ -1,4 +1,6 @@
-﻿import type { Metadata } from "next";
+﻿
+import type { Metadata } from "next";
+import { AuthTemplate } from "@/components/templates/auth-template";
 
 export const metadata: Metadata = {
   title: "Forgot Password",
@@ -6,6 +8,15 @@ export const metadata: Metadata = {
 
 export default function ForgotPasswordPage() {
   return (
-    <h1 className="text-2xl font-semibold tracking-tight">Forgot Password</h1>
+    <AuthTemplate>
+      <div className="space-y-1 text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Forgot Password
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Enter your email to reset your password.
+        </p>
+      </div>
+    </AuthTemplate>
   );
 }

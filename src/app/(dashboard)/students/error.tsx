@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/atoms/button";
 
 export default function StudentsError({ reset }: { error: Error; reset: () => void }) {
   return (

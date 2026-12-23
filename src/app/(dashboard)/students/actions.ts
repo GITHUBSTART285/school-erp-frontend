@@ -1,8 +1,8 @@
-"use server";
+﻿"use server";
 
 import { updateTag } from "next/cache";
-import { studentSchema } from "@/lib/validations/student";
-import { createStudent, deleteStudent, updateStudent } from "@/services/students.service";
+import { studentSchema } from "@/features/students/schemas/student.schema";
+import { createStudent, deleteStudent, updateStudent } from "@/features/students/services/students.service";
 
 export type ActionResult =
   | { ok: true }
@@ -47,3 +47,4 @@ export async function deleteStudentAction(id: string): Promise<ActionResult> {
   updateTag("students");
   return { ok: true };
 }
+
