@@ -1,0 +1,240 @@
+﻿
+/* =========================================
+   School ERP - Design Tokens
+   ========================================= */
+
+@theme {
+  /* Brand Colors */
+  --color-navy-900: #0e2250;
+  --color-navy-800: #10285a;
+  --color-navy-700: #17306a;
+
+  /* Surface and Text Colors */
+  --color-paper: #f5f3ee;
+  --color-ink: #14213d;
+  --color-accent: #a8430f;
+
+  /* Font Families */
+  --font-display: var(--font-inter), Arial, sans-serif;
+
+  /* Typography Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+
+  /* Line Heights */
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.625;
+
+
+    /* Font Weights */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+    /* Letter Spacing */
+  --tracking-tight: -0.025em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.025em;
+
+  /* ERP Spacing Tokens */
+/* ERP Spacing Tokens */
+--erp-page-x: 1rem;
+--erp-page-y: 1rem;
+--erp-section: 1.25rem;
+--erp-component: 1rem;
+--erp-element: 0.5rem;
+--erp-control-gap: 0.75rem;
+
+   /* School ERP Shadows */
+  --shadow-erp-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-erp-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  --shadow-erp-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+  --shadow-erp-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+
+
+
+}
+
+
+/* =========================================
+   School ERP - Theme Variables
+   ========================================= */
+
+/* Default theme variables */
+:root {
+  --background: #f8fafc;
+  --foreground: #14213d;
+
+  --card: #ffffff;
+  --card-foreground: #14213d;
+
+  --popover: #ffffff;
+  --popover-foreground: #14213d;
+
+  --primary: #6d4ce8;
+  --primary-foreground: #ffffff;
+
+  --secondary: #f1f5f9;
+  --secondary-foreground: #14213d;
+
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+
+  --accent: #f1edff;
+  --accent-foreground: #5135b5;
+
+  --destructive: #dc5454;
+
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #8065ef;
+
+  --chart-1: #6d4ce8;
+  --chart-2: #38bdf8;
+  --chart-3: #34d399;
+  --chart-4: #fbbf24;
+  --chart-5: #f472b6;
+
+  --radius: 0.625rem;
+
+  --sidebar: #0e2250;
+  --sidebar-foreground: #d5def5;
+  --sidebar-primary: #6d4ce8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #6d4ce8;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #22396f;
+  --sidebar-ring: #8065ef;
+}
+
+/* Dark theme */
+.dark {
+  --background: #111827;
+  --foreground: #f1f5f9;
+
+  --card: #1e293b;
+  --card-foreground: #f1f5f9;
+
+  --popover: #1e293b;
+  --popover-foreground: #f1f5f9;
+
+  --primary: #8b75f5;
+  --primary-foreground: #ffffff;
+
+  --secondary: #273449;
+  --secondary-foreground: #e2e8f0;
+
+  --muted: #273449;
+  --muted-foreground: #a3afc2;
+
+  --accent: #273449;
+  --accent-foreground: #f1f5f9;
+
+  --destructive: #dc5454;
+
+  --border: #334155;
+  --input: #334155;
+  --ring: #8b75f5;
+
+  --chart-1: #8b75f5;
+  --chart-2: #38bdf8;
+  --chart-3: #34d399;
+  --chart-4: #fbbf24;
+  --chart-5: #f472b6;
+
+  --sidebar: #0b1428;
+  --sidebar-foreground: #d5def5;
+  --sidebar-primary: #8b75f5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #273449;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #334155;
+  --sidebar-ring: #8b75f5;
+}
+
+/* School ERP light theme */
+:root:not(.dark) {
+  --background: #f8fafc;
+  --foreground: #14213d;
+
+  --card: #ffffff;
+  --card-foreground: #14213d;
+
+  --popover: #ffffff;
+  --popover-foreground: #14213d;
+
+  --primary: #6d4ce8;
+  --primary-foreground: #ffffff;
+
+  --secondary: #f1f5f9;
+  --secondary-foreground: #14213d;
+
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+
+  --accent: #f1edff;
+  --accent-foreground: #5135b5;
+
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #8065ef;
+
+  --sidebar: #0e2250;
+  --sidebar-foreground: #d5def5;
+  --sidebar-primary: #6d4ce8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #6d4ce8;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #22396f;
+  --sidebar-ring: #8065ef;
+}
+
+import {
+  BarChart3,
+  BookOpen,
+  Briefcase,
+  Bus,
+  CalendarCheck,
+  CalendarDays,
+  ClipboardList,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  Library,
+  Settings,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
+export type NavItem = {
+  title: string;
+  href: string;
+  icon: LucideIcon;
+  chevron?: boolean; // submenu wale modules
+};
+
+export const navItems: NavItem[] = [
+  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { title: "Students", href: "/students", icon: GraduationCap, chevron: true },
+  { title: "Teachers", href: "/teachers", icon: Users },
+  { title: "Academics", href: "/academics", icon: BookOpen, chevron: true },
+  { title: "Attendance", href: "/attendance", icon: CalendarCheck },
+  { title: "Fees", href: "/fees", icon: Wallet, chevron: true },
+  { title: "Exams", href: "/examinations", icon: ClipboardList, chevron: true },
+  { title: "Timetable", href: "/timetable", icon: CalendarDays },
+  { title: "Homework", href: "/homework", icon: FileText },
+  { title: "Library", href: "/library", icon: Library },
+  { title: "Transport", href: "/transport", icon: Bus },
+  { title: "HR", href: "/hr", icon: Briefcase, chevron: true },
+  { title: "Reports", href: "/reports", icon: BarChart3, chevron: true },
+  { title: "Settings", href: "/settings", icon: Settings },
+];

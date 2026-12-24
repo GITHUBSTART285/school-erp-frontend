@@ -1,0 +1,1423 @@
+﻿
+===== C:\Users\Dell\school-erp-frontend\src\features\dashboard\components\charts-lazy.tsx =====
+
+"use client";
+
+import dynamic from "next/dynamic";
+
+function ChartSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading chart"
+      className="h-72 animate-pulse rounded-2xl border bg-card"
+    />
+  );
+}
+
+export const TrendCharts = dynamic(
+  () => import("./dashboard-charts").then((module) => module.TrendCharts),
+  {
+    ssr: false,
+    loading: () => <ChartSkeleton />,
+  },
+);
+
+export const BranchComparison = dynamic(
+  () =>
+    import("./dashboard-charts").then(
+      (module) => module.BranchComparison,
+    ),
+  {
+    ssr: false,
+    loading: () => <ChartSkeleton />,
+  },
+);
+
+export const AdmissionsFunnel = dynamic(
+  () =>
+    import("./dashboard-charts").then(
+      (module) => module.AdmissionsFunnel,
+    ),
+  {
+    ssr: false,
+    loading: () => <ChartSkeleton />,
+  },
+);
+
+export const FinanceCashflow = dynamic(
+  () =>
+    import("./dashboard-charts").then(
+      (module) => module.FinanceCashflow,
+    ),
+  {
+    ssr: false,
+    loading: () => <ChartSkeleton />,
+  },
+);
+
+export const ClassDistribution = dynamic(
+  () =>
+    import("./dashboard-charts").then(
+      (module) => module.ClassDistribution,
+    ),
+  {
+    ssr: false,
+    loading: () => <ChartSkeleton />,
+  },
+);
+
+export const ExamPerformance = dynamic(
+  () =>
+    import("./dashboard-charts").then(
+      (module) => module.ExamPerformance,
+    ),
+  {
+    ssr: false,
+    loading: () => <ChartSkeleton />,
+  },
+);
+
+
+===== C:\Users\Dell\school-erp-frontend\src\features\dashboard\components\dashboard-charts.tsx =====
+
+"use client";
+
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import { Panel } from "@/components/molecules/panel";
+import type { DashboardCharts } from "@/features/dashboard/types/dashboard.types";
+
+const GRID = "#eee9de";
+const BLUE = "#2f5bd8";
+const GREEN = "#059669";
+const PURPLE = "#7c3aed";
+const ORANGE = "#ea580c";
+
+const axis = {
+  tickLine: false,
+  axisLine: false,
+  fontSize: 12,
+  stroke: "#4f5a6e",
+} as const;
+
+function Chart({ children }: { children: React.ReactElement }) {
+  return (
+    <div className="h-56 min-w-0">
+      <ResponsiveContainer width="100%" height="100%">
+        {children}
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+type AreaPanelProps = {
+  title: string;
+  action: string;
+  data: object[];
+  xKey: string;
+  name: string;
+  color: string;
+  id: string;
+  yDomain?: [number, number];
+  unit?: string;
+  yWidth?: number;
+};
+
+function AreaPanel({
+  title,
+  action,
+  data,
+  xKey,
+  name,
+  color,
+  id,
+  yDomain,
+  unit,
+  yWidth = 32,
+}: AreaPanelProps) {
+  return (
+    <Panel title={title} action={action}>
+      <Chart>
+        <AreaChart data={data}>
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.25} />
+              <stop offset="100%" stopColor={color} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke={GRID}
+          />
+          <XAxis dataKey={xKey} {...axis} />
+          <YAxis domain={yDomain} unit={unit} width={yWidth} {...axis} />
+          <Tooltip />
+
+          <Area
+            type="monotone"
+            dataKey="value"
+            name={name}
+            stroke={color}
+            strokeWidth={2.5}
+            fill={`url(#${id})`}
+            dot={false}
+            activeDot={{ r: 5 }}
+            isAnimationActive={false}
+          />
+        </AreaChart>
+      </Chart>
+    </Panel>
+  );
+}
+
+export function TrendCharts({ data }: { data: DashboardCharts }) {
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <AreaPanel
+        title="Attendance trend"
+        action="This week"
+        data={data.attendance}
+        xKey="day"
+        name="Present"
+        color={GREEN}
+        id="attendance-trend"
+        yDomain={[0, 100]}
+        unit="%"
+        yWidth={42}
+      />
+
+      <Panel title="Fee collection" action="Monthly Â· â‚¹">
+        <Chart>
+          <BarChart data={data.fees}>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke={GRID}
+            />
+            <XAxis dataKey="month" {...axis} />
+            <YAxis width={42} {...axis} />
+            <Tooltip />
+            <Bar
+              dataKey="amount"
+              name="Fee collection (â‚¹ lakh)"
+              fill={BLUE}
+              radius={[6, 6, 0, 0]}
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </Chart>
+      </Panel>
+    </div>
+  );
+}
+
+export function BranchComparison({
+  data,
+}: {
+  data: DashboardCharts["branchComparison"];
+}) {
+  return (
+    <Panel title="Branch comparison" action="By branch">
+      <Chart>
+        <BarChart data={data}>
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke={GRID}
+          />
+          <XAxis dataKey="branchName" {...axis} />
+          <YAxis width={42} {...axis} />
+          <Tooltip />
+          <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+          <Bar
+            dataKey="students"
+            name="Students"
+            fill={BLUE}
+            radius={[4, 4, 0, 0]}
+            isAnimationActive={false}
+          />
+          <Bar
+            dataKey="attendance"
+            name="Attendance %"
+            fill={GREEN}
+            radius={[4, 4, 0, 0]}
+            isAnimationActive={false}
+          />
+        </BarChart>
+      </Chart>
+    </Panel>
+  );
+}
+
+export function AdmissionsFunnel({
+  data,
+}: {
+  data: DashboardCharts["admissionsFunnel"];
+}) {
+  return (
+    <Panel title="Admission conversion funnel" action="Current cycle">
+      <Chart>
+        <BarChart data={data} layout="vertical" margin={{ left: 12, right: 16 }}>
+          <CartesianGrid
+            strokeDasharray="3 3"
+            horizontal={false}
+            stroke={GRID}
+          />
+          <XAxis type="number" {...axis} />
+          <YAxis
+            type="category"
+            dataKey="stage"
+            width={100}
+            {...axis}
+          />
+          <Tooltip />
+          <Bar
+            dataKey="count"
+            name="Admissions"
+            fill={PURPLE}
+            radius={[0, 6, 6, 0]}
+            isAnimationActive={false}
+          />
+        </BarChart>
+      </Chart>
+    </Panel>
+  );
+}
+
+export function FinanceCashflow({
+  data,
+}: {
+  data: DashboardCharts["financeCashflow"];
+}) {
+  return (
+    <Panel title="Fee vs. expense cashflow" action="Monthly Â· â‚¹">
+      <Chart>
+        <BarChart data={data}>
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke={GRID}
+          />
+          <XAxis dataKey="month" {...axis} />
+          <YAxis
+            width={55}
+            tickFormatter={(value: number) =>
+              value >= 100000
+                ? `â‚¹${(value / 100000).toFixed(1)}L`
+                : `â‚¹${value}`
+            }
+            {...axis}
+          />
+          <Tooltip
+            formatter={(value) =>
+              `â‚¹${Number(value).toLocaleString("en-IN")}`
+            }
+          />
+          <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+          <Bar
+            dataKey="income"
+            name="Fee collection"
+            fill={GREEN}
+            radius={[4, 4, 0, 0]}
+            isAnimationActive={false}
+          />
+          <Bar
+            dataKey="expenses"
+            name="Expenses"
+            fill={ORANGE}
+            radius={[4, 4, 0, 0]}
+            isAnimationActive={false}
+          />
+        </BarChart>
+      </Chart>
+    </Panel>
+  );
+}
+
+export function ClassDistribution({
+  data,
+}: {
+  data: DashboardCharts["classes"];
+}) {
+  return (
+    <Panel title="Class distribution" action="By level">
+      <div className="flex items-center gap-4">
+        <div className="size-36 shrink-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={38}
+                outerRadius={64}
+                paddingAngle={2}
+                isAnimationActive={false}
+              >
+                {data.map((item) => (
+                  <Cell key={item.name} fill={item.color} />
+                ))}
+              </Pie>
+              <Tooltip />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+
+        <ul className="space-y-2 text-sm">
+          {data.map((item) => (
+            <li key={item.name} className="flex items-center gap-2">
+              <span
+                className="size-2.5 rounded-sm"
+                style={{ background: item.color }}
+              />
+              {item.name} Â· {item.value}%
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Panel>
+  );
+}
+
+export function ExamPerformance({
+  data,
+}: {
+  data: DashboardCharts["exams"];
+}) {
+  return (
+    <Panel title="Exam performance" action="Current term">
+      <Chart>
+        <BarChart data={data}>
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke={GRID}
+          />
+          <XAxis dataKey="name" {...axis} />
+          <YAxis domain={[0, 100]} width={42} {...axis} />
+          <Tooltip />
+          <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
+          <Bar
+            dataKey="appeared"
+            name="Appeared"
+            fill={BLUE}
+            radius={[3, 3, 0, 0]}
+            isAnimationActive={false}
+          />
+          <Bar
+            dataKey="pass"
+            name="Pass %"
+            fill={GREEN}
+            radius={[3, 3, 0, 0]}
+            isAnimationActive={false}
+          />
+        </BarChart>
+      </Chart>
+    </Panel>
+  );
+}
+
+
+===== C:\Users\Dell\school-erp-frontend\src\features\dashboard\components\hero-cards.tsx =====
+import { formatLakh } from "@/lib/format";
+import type { DashboardSummary } from "@/features/dashboard/types/dashboard.types";
+
+const CIRCUMFERENCE = 2 * Math.PI * 40;
+
+export function HeroCards({ data }: { data: DashboardSummary }) {
+  const { attendance, fees } = data;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <section className="grid items-center gap-5 rounded-2xl bg-navy-800 p-6 text-white sm:grid-cols-2">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-blue-200">Today at school</p>
+          <p className="mt-1 font-display text-6xl font-semibold leading-none">
+            {attendance.percent}%
+          </p>
+          <p className="mt-1 text-sm text-blue-100">students present</p>
+        </div>
+        <dl className="space-y-2.5 text-sm">
+          <div className="flex justify-between border-b border-white/15 pb-2">
+            <dt className="text-blue-100">Present</dt>
+            <dd className="font-semibold">{attendance.present.toLocaleString("en-IN")}</dd>
+          </div>
+          <div className="flex justify-between border-b border-white/15 pb-2">
+            <dt className="text-blue-100">Absent</dt>
+            <dd className="font-semibold">{attendance.absent}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-blue-100">Classes not yet marked</dt>
+            <dd className="font-semibold text-orange-300">{attendance.unmarkedClasses}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="flex items-center gap-5 rounded-2xl border bg-card p-5 shadow-sm">
+        <svg viewBox="0 0 100 100" className="size-28 shrink-0" role="img" aria-label={`${fees.percent} percent of fees collected`}>
+          <g fill="none" strokeWidth="13" transform="rotate(-90 50 50)">
+            <circle cx="50" cy="50" r="40" stroke="#eee9de" />
+            <circle
+              cx="50"
+              cy="50"
+              r="40"
+              stroke="#2f5bd8"
+              strokeLinecap="round"
+           strokeDasharray={`${(fees.percent / 100) * CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+              
+            />
+          </g>
+          <text x="50" y="56" textAnchor="middle" fontSize="18" fontWeight="700" fill="#14213d">
+            {fees.percent}%
+          </text>
+        </svg>
+        <div>
+          <p className="text-sm text-muted-foreground">Fee collected this term</p>
+          <p className="font-display text-3xl font-semibold">{formatLakh(fees.collected)}</p>
+          <p className="text-sm font-semibold text-red-700">{formatLakh(fees.pending)} pending</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+===== C:\Users\Dell\school-erp-frontend\src\features\dashboard\components\info-panels.tsx =====
+import { Fragment } from "react";
+import { Panel } from "@/components/molecules/panel";
+import type { Activity, AttentionItem, EventItem } from "@/features/dashboard/types/dashboard.types";
+
+const dot: Record<Activity["type"], string> = {
+  admission: "bg-blue-600",
+  payment: "bg-emerald-600",
+  attendance: "bg-violet-600",
+  announcement: "bg-orange-600",
+  event: "bg-sky-600",
+};
+
+export function RecentActivity({ items }: { items: Activity[] }) {
+  return (
+    <Panel title="Recent activity" action="View all">
+      <ul className="space-y-3.5">
+        {items.map((a) => (
+          <li key={a.id} className="flex items-baseline gap-2.5 text-sm">
+            <span className={`size-2 shrink-0 rounded-full ${dot[a.type]}`} />
+            <span className="flex-1">{a.text}</span>
+            <span className="text-xs text-muted-foreground">{a.time}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+const tone: Record<AttentionItem["tone"], string> = {
+  warn: "bg-orange-100",
+  info: "bg-blue-100",
+  notice: "bg-amber-100",
+};
+
+export function NeedsAttention({ items }: { items: AttentionItem[] }) {
+  return (
+    <Panel title="Needs your attention" action={`${items.length} items`}>
+      <ul>
+        {items.map((i) => (
+          <li key={i.id} className="flex items-center gap-3 border-t py-2.5 first:border-t-0 first:pt-0">
+            <span className={`flex size-8 min-w-8 items-center justify-center rounded-lg text-sm font-bold ${tone[i.tone]}`}>
+              {i.count}
+            </span>
+            <span className="flex-1 text-sm">{i.text}</span>
+            <a href="#" className="text-sm font-semibold text-accent underline-offset-2 hover:underline">
+              Review
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+export function UpcomingEvents({ items }: { items: EventItem[] }) {
+  return (
+    <Panel title="Upcoming" action="Next 3 weeks">
+      <ul className="space-y-3.5">
+        {items.map((e) => (
+          <li key={e.id} className="flex items-center gap-3">
+            <div className="w-11 rounded-lg bg-navy-800 py-1 text-center text-white">
+              <div className="text-[10px] uppercase text-orange-300">{e.month}</div>
+              <div className="text-base font-bold leading-none">{e.day}</div>
+            </div>
+            <div>
+              <p className="text-sm font-semibold">{e.title}</p>
+              <p className="text-xs text-muted-foreground">{e.meta}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+const level = ["bg-blue-100", "bg-blue-300", "bg-blue-500", "bg-blue-700"];
+const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function AttendanceHeatmap({ grid }: { grid: number[][] }) {
+  return (
+    <Panel title="Attendance by class" action="This week">
+      <div className="grid grid-cols-[18px_repeat(6,1fr)] gap-[3px]">
+        <div />
+        {days.map((d) => (
+          <div key={d} className="text-center text-[11px] text-muted-foreground">
+            {d}
+          </div>
+        ))}
+        {grid.map((row, i) => (
+          <Fragment key={i}>
+            <div className="self-center text-[11px] text-muted-foreground">{i + 1}</div>
+            {row.map((v, j) => (
+              <div key={j} className={`h-3 rounded-[3px] ${level[v]}`} title={`Class ${i + 1}, ${days[j]}`} />
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+
+===== C:\Users\Dell\school-erp-frontend\src\features\dashboard\components\kpi-cards.tsx =====
+
+import {
+  Briefcase,
+  CalendarCheck,
+  CircleAlert,
+  ClipboardList,
+  GraduationCap,
+  Receipt,
+  UserPlus,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
+import type { Kpi } from "@/features/dashboard/types/dashboard.types";
+
+const styles: Record<
+  Kpi["key"],
+  { icon: LucideIcon; tile: string; stroke: string }
+> = {
+  students: {
+    icon: GraduationCap,
+    tile: "bg-blue-100 text-blue-700",
+    stroke: "#2f5bd8",
+  },
+  teachers: {
+    icon: Users,
+    tile: "bg-violet-100 text-violet-700",
+    stroke: "#7c3aed",
+  },
+  staff: {
+    icon: Briefcase,
+    tile: "bg-emerald-100 text-emerald-700",
+    stroke: "#059669",
+  },
+  attendance: {
+    icon: CalendarCheck,
+    tile: "bg-emerald-100 text-emerald-700",
+    stroke: "#059669",
+  },
+  fees: {
+    icon: Wallet,
+    tile: "bg-violet-100 text-violet-700",
+    stroke: "#7c3aed",
+  },
+  pending: {
+    icon: CircleAlert,
+    tile: "bg-red-100 text-red-700",
+    stroke: "#dc2626",
+  },
+  expenses: {
+    icon: Receipt,
+    tile: "bg-orange-100 text-orange-700",
+    stroke: "#ea580c",
+  },
+  enquiries: {
+    icon: UserPlus,
+    tile: "bg-cyan-100 text-cyan-700",
+    stroke: "#0891b2",
+  },
+  exams: {
+    icon: ClipboardList,
+    tile: "bg-sky-100 text-sky-700",
+    stroke: "#0284c7",
+  },
+};
+
+function Sparkline({
+  points,
+  color,
+}: {
+  points: number[];
+  color: string;
+}) {
+  const width = 70;
+  const height = 34;
+
+  if (points.length === 0) {
+    return (
+      <div
+        aria-hidden="true"
+        className="h-[34px] w-[70px] shrink-0"
+      />
+    );
+  }
+
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const range = max - min || 1;
+
+  const coordinates = points
+    .map((value, index) => {
+      const x =
+        (index / Math.max(points.length - 1, 1)) * width;
+      const y =
+        height - 4 - ((value - min) / range) * (height - 8);
+
+      return `${x},${y}`;
+    })
+    .join(" ");
+
+  return (
+    <svg
+      aria-hidden="true"
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="shrink-0"
+    >
+      <polyline
+        points={coordinates}
+        fill="none"
+        stroke={color}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function KpiCards({ items }: { items: Kpi[] }) {
+  return (
+    <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      {items.map((kpi) => {
+        const style = styles[kpi.key];
+        const Icon = style.icon;
+
+        return (
+          <article
+            key={kpi.key}
+            className="flex min-w-0 items-center gap-3.5 rounded-2xl border bg-card p-4 shadow-sm"
+          >
+            <div
+              className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${style.tile}`}
+            >
+              <Icon className="size-5" aria-hidden="true" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-2xl font-semibold leading-tight">
+                {kpi.value}
+              </p>
+
+              <p className="truncate text-sm text-muted-foreground">
+                {kpi.label}
+              </p>
+
+              <p
+                className={`text-xs font-semibold ${
+                  kpi.positive
+                    ? "text-emerald-700"
+                    : "text-red-700"
+                }`}
+              >
+                {kpi.note}
+              </p>
+            </div>
+
+            <Sparkline
+              points={kpi.spark}
+              color={style.stroke}
+            />
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+
+===== C:\Users\Dell\school-erp-frontend\src\features\dashboard\services\dashboard.service.ts =====
+
+import { cacheLife } from "next/cache";
+
+import type {
+  Activity,
+  ApiResponse,
+  AttentionItem,
+  DashboardCharts,
+  DashboardSummary,
+  EventItem,
+} from "@/features/dashboard/types/dashboard.types";
+
+/**
+ * Dashboard service
+ *
+ * Current mode: Static demo data.
+ * Future mode: Spring Boot dashboard API.
+ *
+ * Keep the response structure stable so UI components
+ * do not need unnecessary changes during API integration.
+ */
+
+const ok = <T,>(data: T): ApiResponse<T> => ({
+  success: true,
+  data,
+});
+
+// --------------------------------------------------
+// Attendance heatmap demo data
+// --------------------------------------------------
+
+const HEAT_PATTERN = [
+  "33332",
+  "33323",
+  "23333",
+  "33233",
+  "33332",
+  "22333",
+  "33323",
+  "32333",
+  "33333",
+  "23323",
+  "33232",
+  "32233",
+] as const;
+
+const HEATMAP = HEAT_PATTERN.map((pattern) =>
+  [...pattern].map(Number).concat(2),
+);
+
+// --------------------------------------------------
+// Dashboard summary
+// --------------------------------------------------
+
+const SUMMARY: DashboardSummary = {
+  attendance: {
+    percent: 94.2,
+    present: 1176,
+    absent: 72,
+    unmarkedClasses: 3,
+  },
+
+  fees: {
+    collected: 840000,
+    pending: 210000,
+    percent: 80,
+  },
+
+  kpis: [
+    {
+      key: "students",
+      label: "Active Students",
+      value: "1,248",
+      note: "â†‘ 5% vs last year",
+      positive: true,
+      spark: [28, 24, 26, 16, 18, 6],
+    },
+    {
+      key: "teachers",
+      label: "Teachers",
+      value: "86",
+      note: "â†‘ 2% vs last year",
+      positive: true,
+      spark: [26, 22, 25, 18, 14, 10],
+    },
+    {
+      key: "staff",
+      label: "Staff",
+      value: "42",
+      note: "â†‘ 1% vs last year",
+      positive: true,
+      spark: [24, 26, 20, 22, 16, 12],
+    },
+    {
+      key: "attendance",
+      label: "Today's Attendance",
+      value: "94.2%",
+      note: "â†‘ 1.1% vs yesterday",
+      positive: true,
+      spark: [26, 16, 22, 10, 14, 6],
+    },
+    {
+      key: "fees",
+      label: "Monthly Fee Collection",
+      value: "â‚¹8.4L",
+      note: "â†‘ 8.5% this month",
+      positive: true,
+      spark: [28, 20, 24, 12, 16, 8],
+    },
+    {
+      key: "pending",
+      label: "Pending Dues",
+      value: "â‚¹2.1L",
+      note: "31 invoices overdue",
+      positive: false,
+      spark: [8, 18, 10, 22, 14, 24],
+    },
+    {
+      key: "expenses",
+      label: "Monthly Expenses",
+      value: "â‚¹3.2L",
+      note: "Demo data",
+      positive: false,
+      spark: [12, 16, 14, 20, 18, 22],
+    },
+    {
+      key: "enquiries",
+      label: "Open Admission Enquiries",
+      value: "48",
+      note: "Demo data",
+      positive: true,
+      spark: [10, 14, 12, 18, 20, 24],
+    },
+    {
+      key: "exams",
+      label: "Upcoming Exams",
+      value: "3",
+      note: "Scheduled exams",
+      positive: true,
+      spark: [24, 22, 26, 14, 16, 8],
+    },
+  ],
+};
+
+// --------------------------------------------------
+// Dashboard charts and analytics
+// --------------------------------------------------
+
+const CHARTS: DashboardCharts = {
+  // Admission trend
+  admissions: [
+    { month: "Apr", value: 80 },
+    { month: "May", value: 95 },
+    { month: "Jun", value: 120 },
+    { month: "Jul", value: 140 },
+    { month: "Aug", value: 160 },
+    { month: "Sep", value: 145 },
+    { month: "Oct", value: 130 },
+  ],
+
+  // Attendance trend
+  attendance: [
+    { day: "Mon", value: 88 },
+    { day: "Tue", value: 90 },
+    { day: "Wed", value: 92 },
+    { day: "Thu", value: 94 },
+    { day: "Fri", value: 95 },
+    { day: "Sat", value: 93 },
+    { day: "Sun", value: 94 },
+  ],
+
+  // Monthly fee collection (â‚¹ lakh)
+  fees: [
+    { month: "Apr", amount: 4.2 },
+    { month: "May", amount: 4.8 },
+    { month: "Jun", amount: 5.1 },
+    { month: "Jul", amount: 5.6 },
+    { month: "Aug", amount: 6.1 },
+    { month: "Sep", amount: 7.0 },
+    { month: "Oct", amount: 8.4 },
+  ],
+
+  // City / branch comparison
+  branchComparison: [
+    {
+      branchId: "demo-branch-1",
+      branchName: "Branch A",
+      students: 520,
+      attendance: 95,
+      feeCollection: 420000,
+    },
+    {
+      branchId: "demo-branch-2",
+      branchName: "Branch B",
+      students: 430,
+      attendance: 93,
+      feeCollection: 310000,
+    },
+    {
+      branchId: "demo-branch-3",
+      branchName: "Branch C",
+      students: 298,
+      attendance: 94,
+      feeCollection: 110000,
+    },
+  ],
+
+  // Admission conversion funnel
+  admissionsFunnel: [
+    { stage: "Enquiries", count: 240 },
+    { stage: "Applications", count: 160 },
+    { stage: "Interactions", count: 110 },
+    { stage: "Admissions", count: 72 },
+  ],
+
+  // Monthly income vs expenses (â‚¹)
+  financeCashflow: [
+    { month: "Apr", income: 420000, expenses: 260000 },
+    { month: "May", income: 480000, expenses: 280000 },
+    { month: "Jun", income: 510000, expenses: 300000 },
+    { month: "Jul", income: 560000, expenses: 320000 },
+    { month: "Aug", income: 610000, expenses: 340000 },
+    { month: "Sep", income: 700000, expenses: 310000 },
+    { month: "Oct", income: 840000, expenses: 320000 },
+  ],
+
+  // Existing class distribution
+  classes: [
+    { name: "Nursery", value: 12, color: "#1d4ed8" },
+    { name: "Primary", value: 28, color: "#60a5fa" },
+    { name: "Middle", value: 32, color: "#059669" },
+    { name: "Secondary", value: 18, color: "#ea580c" },
+    { name: "Senior Sec.", value: 10, color: "#7c3aed" },
+  ],
+
+  // Existing exam performance
+  exams: [
+    { name: "Class 6", appeared: 98, pass: 85 },
+    { name: "Class 7", appeared: 96, pass: 82 },
+    { name: "Class 8", appeared: 94, pass: 80 },
+    { name: "Class 9", appeared: 92, pass: 81 },
+    { name: "Class 10", appeared: 90, pass: 82 },
+  ],
+
+  heatmap: HEATMAP,
+};
+
+// --------------------------------------------------
+// Recent activity demo data
+// --------------------------------------------------
+
+const ACTIVITIES: Activity[] = [
+  {
+    id: "activity-1",
+    type: "admission",
+    text: "New admission recorded",
+    time: "2 hrs ago",
+    actor: "Admin",
+    branchName: "Branch A",
+  },
+  {
+    id: "activity-2",
+    type: "payment",
+    text: "Fee payment received: â‚¹25,000",
+    time: "3 hrs ago",
+    actor: "Accounts",
+    branchName: "Branch A",
+  },
+  {
+    id: "activity-3",
+    type: "attendance",
+    text: "Attendance updated for Class 8",
+    time: "4 hrs ago",
+    actor: "Teacher",
+    branchName: "Branch B",
+  },
+  {
+    id: "activity-4",
+    type: "announcement",
+    text: "Parent-teacher meeting announcement",
+    time: "5 hrs ago",
+    actor: "Admin",
+    branchName: "Branch A",
+  },
+];
+
+// --------------------------------------------------
+// Attention items
+// --------------------------------------------------
+
+const ATTENTION: AttentionItem[] = [
+  {
+    id: "attention-1",
+    count: 31,
+    text: "Invoices overdue 15+ days",
+    tone: "warn",
+  },
+  {
+    id: "attention-2",
+    count: 1,
+    text: "Attendance correction pending",
+    tone: "notice",
+  },
+];
+
+// --------------------------------------------------
+// Upcoming events
+// --------------------------------------------------
+
+const EVENTS: EventItem[] = [
+  {
+    id: "event-1",
+    month: "Jan",
+    day: "05",
+    title: "Upcoming examination",
+    meta: "Academic schedule Â· Demo",
+  },
+  {
+    id: "event-2",
+    month: "Jan",
+    day: "12",
+    title: "Academic review",
+    meta: "School administration Â· Demo",
+  },
+];
+
+// --------------------------------------------------
+// Dashboard service functions
+// --------------------------------------------------
+
+export async function getDashboardSummary(): Promise<
+  ApiResponse<DashboardSummary>
+> {
+  "use cache";
+  cacheLife("hours");
+
+  return ok(SUMMARY);
+}
+
+export async function getDashboardCharts(): Promise<
+  ApiResponse<DashboardCharts>
+> {
+  "use cache";
+  cacheLife("hours");
+
+  return ok(CHARTS);
+}
+
+export async function getRecentActivities(): Promise<
+  ApiResponse<Activity[]>
+> {
+  "use cache";
+  cacheLife("hours");
+
+  return ok(ACTIVITIES);
+}
+
+export async function getAttentionItems(): Promise<
+  ApiResponse<AttentionItem[]>
+> {
+  "use cache";
+  cacheLife("hours");
+
+  return ok(ATTENTION);
+}
+
+export async function getUpcomingEvents(): Promise<
+  ApiResponse<EventItem[]>
+> {
+  "use cache";
+  cacheLife("hours");
+
+  return ok(EVENTS);
+}
+
+
+===== C:\Users\Dell\school-erp-frontend\src\features\dashboard\types\dashboard.types.ts =====
+
+export type ApiResponse<T> = {
+  success: boolean;
+  message?: string;
+  data: T;
+};
+
+// Dashboard ke 9 required summary metrics
+export type DashboardMetricKey =
+  | "students"
+  | "teachers"
+  | "staff"
+  | "attendance"
+  | "fees"
+  | "pending"
+  | "expenses"
+  | "enquiries"
+  | "exams";
+
+export type Kpi = {
+  key: DashboardMetricKey;
+  label: string;
+  value: string;
+  note: string;
+  positive: boolean;
+  spark: number[];
+};
+
+export type DashboardSummary = {
+  attendance: {
+    percent: number;
+    present: number;
+    absent: number;
+    unmarkedClasses: number;
+  };
+
+  fees: {
+    collected: number;
+    pending: number;
+    percent: number;
+  };
+
+  kpis: Kpi[];
+};
+
+// Existing admissions and attendance trends
+export type TrendData = {
+  month: string;
+  value: number;
+};
+
+export type AttendanceTrendData = {
+  day: string;
+  value: number;
+};
+
+export type FeeTrendData = {
+  month: string;
+  amount: number;
+};
+
+// City / Branch comparison
+export type BranchComparison = {
+  branchId: string;
+  branchName: string;
+  students: number;
+  attendance: number;
+  feeCollection: number;
+};
+
+// Admission conversion funnel
+export type AdmissionFunnel = {
+  stage: string;
+  count: number;
+};
+
+// Monthly finance cashflow
+export type FinanceCashflow = {
+  month: string;
+  income: number;
+  expenses: number;
+};
+
+// Existing class distribution
+export type ClassDistributionData = {
+  name: string;
+  value: number;
+  color: string;
+};
+
+// Existing exam performance
+export type ExamPerformanceData = {
+  name: string;
+  appeared: number;
+  pass: number;
+};
+
+export type DashboardCharts = {
+  admissions: TrendData[];
+  attendance: AttendanceTrendData[];
+  fees: FeeTrendData[];
+
+  branchComparison: BranchComparison[];
+  admissionsFunnel: AdmissionFunnel[];
+  financeCashflow: FinanceCashflow[];
+
+  classes: ClassDistributionData[];
+  exams: ExamPerformanceData[];
+  heatmap: number[][];
+};
+
+// Dashboard activity / audit stream
+export type Activity = {
+  id: string;
+  type: "admission" | "payment" | "attendance" | "announcement" | "event";
+  text: string;
+  time: string;
+  actor?: string;
+  branchName?: string;
+};
+
+export type AttentionItem = {
+  id: string;
+  count: number;
+  text: string;
+  tone: "warn" | "info" | "notice";
+};
+
+export type EventItem = {
+  id: string;
+  month: string;
+  day: string;
+  title: string;
+  meta: string;
+};
+
+
+===== C:\Users\Dell\school-erp-frontend\src\components\templates\dashboard-template.tsx =====
+
+import type { ReactNode } from "react";
+import { AppSidebar } from "@/components/organisms/layout/app-sidebar";
+import { Header } from "@/components/organisms/layout/header";
+import {
+  SidebarInset,
+  SidebarProvider,
+} from "@/components/ui/sidebar";
+
+type DashboardTemplateProps = {
+  children: ReactNode;
+};
+
+export function DashboardTemplate({
+  children,
+}: DashboardTemplateProps) {
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <Header />
+        <main className="flex flex-1 flex-col gap-component px-page-x py-page-y md:p-6">
+          {children}
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+
+===== C:\Users\Dell\school-erp-frontend\src\app\(dashboard)\dashboard\page.tsx =====
+
+import type { Metadata } from "next";
+
+import { TodayDate } from "@/components/molecules/today-date";
+
+import {
+  AdmissionsFunnel,
+  BranchComparison,
+  ExamPerformance,
+  FinanceCashflow,
+  TrendCharts,
+} from "@/features/dashboard/components/charts-lazy";
+
+import { HeroCards } from "@/features/dashboard/components/hero-cards";
+import { NeedsAttention, RecentActivity, UpcomingEvents } from "@/features/dashboard/components/info-panels";
+import { KpiCards } from "@/features/dashboard/components/kpi-cards";
+
+import {
+  getAttentionItems,
+  getDashboardCharts,
+  getDashboardSummary,
+  getRecentActivities,
+  getUpcomingEvents,
+} from "@/features/dashboard/services/dashboard.service";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+};
+
+export default async function DashboardPage() {
+  const [summary, charts, activities, attention, events] = await Promise.all([
+    getDashboardSummary(),
+    getDashboardCharts(),
+    getRecentActivities(),
+    getAttentionItems(),
+    getUpcomingEvents(),
+  ]);
+
+  return (
+    <div className="space-y-6">
+      <section className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">
+            School Dashboard
+          </h1>
+
+          <p className="mt-1 text-sm text-muted-foreground">
+            <TodayDate /> · School performance and operations overview
+          </p>
+        </div>
+
+        <span className="rounded-lg border bg-card px-3 py-2 text-xs font-medium text-muted-foreground">
+          Demo data · Backend integration pending
+        </span>
+      </section>
+
+      <section aria-label="Attendance and fee summary">
+        <HeroCards data={summary.data} />
+      </section>
+
+      <section aria-label="School summary metrics" className="space-y-3">
+        <h2 className="text-base font-semibold">School at a glance</h2>
+        <KpiCards items={summary.data.kpis} />
+      </section>
+
+      <section aria-label="Attendance and fee collection trends" className="space-y-3">
+        <h2 className="text-base font-semibold">Performance trends</h2>
+        <TrendCharts data={charts.data} />
+      </section>
+
+      <section aria-label="Branch and admission analytics" className="space-y-3">
+        <h2 className="text-base font-semibold">Branch and admission analytics</h2>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <BranchComparison data={charts.data.branchComparison} />
+          <AdmissionsFunnel data={charts.data.admissionsFunnel} />
+        </div>
+      </section>
+
+      <section aria-label="Financial analytics" className="space-y-3">
+        <h2 className="text-base font-semibold">Financial overview</h2>
+        <FinanceCashflow data={charts.data.financeCashflow} />
+      </section>
+
+      <section aria-label="Examination and activity overview" className="space-y-3">
+        <h2 className="text-base font-semibold">Academic and operational activity</h2>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <ExamPerformance data={charts.data.exams} />
+          <RecentActivity items={activities.data} />
+        </div>
+      </section>
+
+      <section aria-label="Pending tasks and upcoming events">
+        <div className="grid gap-4 xl:grid-cols-2">
+          <NeedsAttention items={attention.data} />
+          <UpcomingEvents items={events.data} />
+        </div>
+      </section>
+    </div>
+  );
+}
+

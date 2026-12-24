@@ -4,70 +4,79 @@ import {
   CircleAlert,
   ClipboardList,
   GraduationCap,
-  School,
+  Receipt,
+  UserPlus,
   Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+
 import type { Kpi } from "@/features/dashboard/types/dashboard.types";
 
-const styles: Record<Kpi["key"], { icon: LucideIcon; tile: string; stroke: string }> = {
-  students: { icon: GraduationCap, tile: "bg-blue-100 text-blue-700", stroke: "#2f5bd8" },
-  teachers: { icon: Users, tile: "bg-violet-100 text-violet-700", stroke: "#7c3aed" },
-  employees: { icon: Briefcase, tile: "bg-emerald-100 text-emerald-700", stroke: "#059669" },
-  classes: { icon: School, tile: "bg-orange-100 text-orange-700", stroke: "#ea580c" },
-  attendance: { icon: CalendarCheck, tile: "bg-emerald-100 text-emerald-700", stroke: "#059669" },
-  fees: { icon: Wallet, tile: "bg-violet-100 text-violet-700", stroke: "#7c3aed" },
-  pending: { icon: CircleAlert, tile: "bg-red-100 text-red-700", stroke: "#dc2626" },
-  exams: { icon: ClipboardList, tile: "bg-sky-100 text-sky-700", stroke: "#0284c7" },
+const styles: Record<Kpi["key"], { icon: LucideIcon; color: string }> = {
+  students: { icon: GraduationCap, color: "bg-blue-600" },
+  teachers: { icon: Users, color: "bg-emerald-700" },
+  attendance: { icon: CalendarCheck, color: "bg-violet-700" },
+  fees: { icon: Wallet, color: "bg-orange-700" },
+  pending: { icon: CircleAlert, color: "bg-red-600" },
+  staff: { icon: Briefcase, color: "bg-emerald-100 text-emerald-700" },
+  expenses: { icon: Receipt, color: "bg-orange-100 text-orange-700" },
+  enquiries: { icon: UserPlus, color: "bg-cyan-100 text-cyan-700" },
+  exams: { icon: ClipboardList, color: "bg-sky-100 text-sky-700" },
 };
 
-function Sparkline({ points, color }: { points: number[]; color: string }) {
-  const w = 70;
-  const h = 34;
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const coords = points
-    .map((v, i) => {
-      const x = (i / Math.max(points.length - 1, 1)) * w;
-      const y = 4 + ((v - min) / (max - min || 1)) * (h - 8);
-      return `${x},${y}`;
-    })
-    .join(" ");
+const PRIMARY: Kpi["key"][] = ["students", "teachers", "attendance", "fees", "pending"];
+
+function PrimaryCard({ kpi }: { kpi: Kpi }) {
+  const { icon: Icon, color } = styles[kpi.key];
 
   return (
-    <svg aria-hidden="true" width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0">
-      <polyline points={coords} fill="none" stroke={color} strokeWidth="2" />
-    </svg>
+    <article className={`flex min-h-24 min-w-0 overflow-hidden rounded-lg text-white shadow-sm ${color}`}>
+      <div className="flex w-16 shrink-0 items-center justify-center bg-black/15">
+        <Icon className="size-8" aria-hidden="true" />
+      </div>
+      <div className="min-w-0 flex-1 p-3">
+        <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide">{kpi.label}</p>
+        <p className="font-display text-2xl font-bold leading-tight">{kpi.value}</p>
+        <p className="text-xs leading-tight text-white/90">{kpi.note}</p>
+      </div>
+    </article>
+  );
+}
+
+function SecondaryCard({ kpi }: { kpi: Kpi }) {
+  const { icon: Icon, color } = styles[kpi.key];
+
+  return (
+    <article className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 shadow-sm">
+      <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${color}`}>
+        <Icon className="size-5" aria-hidden="true" />
+      </div>
+      <div className="min-w-0">
+        <p className="font-display text-xl font-semibold leading-tight">{kpi.value}</p>
+        <p className="text-sm leading-tight">{kpi.label}</p>
+        <p className="text-xs text-muted-foreground">{kpi.note}</p>
+      </div>
+    </article>
   );
 }
 
 export function KpiCards({ items }: { items: Kpi[] }) {
+  const primary = items.filter((kpi) => PRIMARY.includes(kpi.key));
+  const secondary = items.filter((kpi) => !PRIMARY.includes(kpi.key));
+
   return (
-    <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-      {items.map((k) => {
-        const s = styles[k.key];
-        return (
-          <div
-            key={k.key}
-            className="flex items-center gap-3.5 rounded-2xl border bg-card p-4 shadow-sm"
-          >
-            <div className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${s.tile}`}>
-              <s.icon className="size-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-2xl font-semibold leading-tight">{k.value}</p>
-              <p className="truncate text-sm text-muted-foreground">{k.label}</p>
-              <p
-                className={`text-xs font-semibold ${k.positive ? "text-emerald-700" : "text-red-700"}`}
-              >
-                {k.note}
-              </p>
-            </div>
-            <Sparkline points={k.spark} color={s.stroke} />
-          </div>
-        );
-      })}
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {primary.map((kpi) => (
+          <PrimaryCard key={kpi.key} kpi={kpi} />
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {secondary.map((kpi) => (
+          <SecondaryCard key={kpi.key} kpi={kpi} />
+        ))}
+      </div>
     </div>
   );
 }

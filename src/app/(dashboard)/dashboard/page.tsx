@@ -1,25 +1,18 @@
-﻿
-import type { Metadata } from "next";
-import Link from "next/link";
+﻿import type { Metadata } from "next";
 
 import { TodayDate } from "@/components/molecules/today-date";
 
+import { AttendanceRow } from "@/features/dashboard/components/attendance-row";
 import {
-  ClassDistribution,
+  AdmissionsFunnel,
+  BranchComparison,
   ExamPerformance,
+  FinanceCashflow,
   TrendCharts,
 } from "@/features/dashboard/components/charts-lazy";
-
-import { HeroCards } from "@/features/dashboard/components/hero-cards";
-
-import {
-  AttendanceHeatmap,
-  NeedsAttention,
-  RecentActivity,
-  UpcomingEvents,
-} from "@/features/dashboard/components/info-panels";
-
+import { NeedsAttention, RecentActivity, UpcomingEvents } from "@/features/dashboard/components/info-panels";
 import { KpiCards } from "@/features/dashboard/components/kpi-cards";
+import { OverviewRow } from "@/features/dashboard/components/overview-row";
 
 import {
   getAttentionItems,
@@ -43,63 +36,68 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-4">
+      <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold">
-            Welcome back, Super Admin
+          <h1 className="font-display text-2xl font-semibold tracking-tight">
+            School Dashboard
           </h1>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            <TodayDate /> · here is what is happening at your school today.
+            <TodayDate /> · School performance and operations overview
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="rounded-lg bg-blue-100 px-3 py-2 text-xs text-blue-900">
-            <strong>Demo data</strong> · real data will come from the database
-          </span>
+        <span className="rounded-lg border bg-card px-3 py-2 text-xs font-medium text-muted-foreground">
+          Demo data · Backend integration pending
+        </span>
+      </section>
 
-          <Link
-            href="/attendance"
-            className="inline-flex h-10 items-center rounded-lg border border-navy-800 bg-white px-4 text-sm font-semibold hover:bg-paper"
-          >
-            Mark attendance
-          </Link>
+      <section aria-label="School summary metrics">
+        <KpiCards items={summary.data.kpis} />
+      </section>
 
-          <Link
-            href="/students"
-            className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:opacity-90"
-          >
-            Add student
-          </Link>
-        </div>
-      </div>
+      <section aria-label="Fees, finance and shortcuts">
+        <OverviewRow
+          fees={summary.data.fees}
+          cashflow={charts.data.financeCashflow}
+        />
+      </section>
 
-      <HeroCards data={summary.data} />
-
-      <KpiCards items={summary.data.kpis} />
-
-      <TrendCharts data={charts.data} />
-
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr_1fr]">
-        <ClassDistribution data={charts.data.classes} />
-
-        <ExamPerformance data={charts.data.exams} />
-
+      <section aria-label="Attendance and recent activity" className="grid gap-3 xl:grid-cols-3">
+        <AttendanceRow attendance={summary.data.attendance} />
         <RecentActivity items={activities.data} />
-      </div>
+      </section>
 
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr_1fr]">
-        <NeedsAttention items={attention.data} />
+      <section aria-label="Attendance and fee collection trends" className="space-y-3">
+        <h2 className="text-base font-semibold">Performance trends</h2>
+        <TrendCharts data={charts.data} />
+      </section>
 
-        <UpcomingEvents items={events.data} />
+      <section aria-label="Branch and admission analytics" className="space-y-3">
+        <h2 className="text-base font-semibold">Branch and admission analytics</h2>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <BranchComparison data={charts.data.branchComparison} />
+          <AdmissionsFunnel data={charts.data.admissionsFunnel} />
+        </div>
+      </section>
 
-        <AttendanceHeatmap grid={charts.data.heatmap} />
-      </div>
+      <section aria-label="Financial analytics" className="space-y-3">
+        <h2 className="text-base font-semibold">Financial overview</h2>
+        <FinanceCashflow data={charts.data.financeCashflow} />
+      </section>
+
+      <section aria-label="Examination performance" className="space-y-3">
+        <h2 className="text-base font-semibold">Academic performance</h2>
+        <ExamPerformance data={charts.data.exams} />
+      </section>
+
+      <section aria-label="Pending tasks and upcoming events">
+        <div className="grid gap-4 xl:grid-cols-2">
+          <NeedsAttention items={attention.data} />
+          <UpcomingEvents items={events.data} />
+        </div>
+      </section>
     </div>
   );
 }
-
-
-

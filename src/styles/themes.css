@@ -5,49 +5,49 @@
 
 /* Default theme variables */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: #f8fafc;
+  --foreground: #14213d;
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card: #ffffff;
+  --card-foreground: #14213d;
 
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --popover: #ffffff;
+  --popover-foreground: #14213d;
 
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  --primary: #6d4ce8;
+  --primary-foreground: #ffffff;
 
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
+  --secondary: #f1f5f9;
+  --secondary-foreground: #14213d;
 
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
 
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --accent: #f1edff;
+  --accent-foreground: #5135b5;
 
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: #dc5454;
 
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #8065ef;
 
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --chart-1: #6d4ce8;
+  --chart-2: #38bdf8;
+  --chart-3: #34d399;
+  --chart-4: #fbbf24;
+  --chart-5: #f472b6;
 
   --radius: 0.625rem;
 
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #0e2250;
+  --sidebar-foreground: #d5def5;
+  --sidebar-primary: #6d4ce8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #6d4ce8;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #22396f;
+  --sidebar-ring: #8065ef;
 }
 
 /* Dark theme */
@@ -61,7 +61,7 @@
   --popover: #1e293b;
   --popover-foreground: #f1f5f9;
 
-  --primary: #5278d9;
+  --primary: #8b75f5;
   --primary-foreground: #ffffff;
 
   --secondary: #273449;
@@ -77,46 +77,56 @@
 
   --border: #334155;
   --input: #334155;
-  --ring: #5278d9;
+  --ring: #8b75f5;
 
-  --chart-1: #5278d9;
+  --chart-1: #8b75f5;
   --chart-2: #38bdf8;
   --chart-3: #34d399;
   --chart-4: #fbbf24;
-  --chart-5: #c084fc;
+  --chart-5: #f472b6;
 
   --sidebar: #0b1428;
   --sidebar-foreground: #d5def5;
-  --sidebar-primary: #5278d9;
+  --sidebar-primary: #8b75f5;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #273449;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #334155;
-  --sidebar-ring: #5278d9;
+  --sidebar-ring: #8b75f5;
 }
 
 /* School ERP light theme */
 :root:not(.dark) {
-  --background: var(--color-paper);
-  --foreground: var(--color-ink);
+  --background: #f8fafc;
+  --foreground: #14213d;
 
   --card: #ffffff;
-  --card-foreground: var(--color-ink);
+  --card-foreground: #14213d;
 
-  --border: #e4e0d6;
-  --muted-foreground: #4f5a6e;
+  --popover: #ffffff;
+  --popover-foreground: #14213d;
 
-  --primary: var(--color-navy-800);
+  --primary: #6d4ce8;
   --primary-foreground: #ffffff;
 
-  --ring: #2f5bd8;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #14213d;
 
-  --sidebar: var(--color-navy-900);
-  --sidebar-foreground: #d5def5;
-  --sidebar-primary: #2f5bd8;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+
+  --accent: #f1edff;
+  --accent-foreground: #5135b5;
+
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #8065ef;
+  --sidebar: #11142d;
+  --sidebar-foreground: #d5d9f0;
+  --sidebar-primary: #4f46e5;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #2f5bd8;
+  --sidebar-accent: #4f46e5;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #22396f;
-  --sidebar-ring: #2f5bd8;
+  --sidebar-border: #252a4d;
+  --sidebar-ring: #818cf8;
 }

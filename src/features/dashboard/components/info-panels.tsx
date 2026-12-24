@@ -1,28 +1,39 @@
 import { Fragment } from "react";
+import { Bell, CalendarCheck, CalendarDays, IndianRupee, UserPlus } from "lucide-react";
 import { Panel } from "@/components/molecules/panel";
 import type { Activity, AttentionItem, EventItem } from "@/features/dashboard/types/dashboard.types";
 
-const dot: Record<Activity["type"], string> = {
-  admission: "bg-blue-600",
-  payment: "bg-emerald-600",
-  attendance: "bg-violet-600",
-  announcement: "bg-orange-600",
-  event: "bg-sky-600",
+const activityStyle = {
+  admission: { icon: UserPlus, color: "bg-blue-100 text-blue-700" },
+  payment: { icon: IndianRupee, color: "bg-emerald-100 text-emerald-700" },
+  attendance: { icon: CalendarCheck, color: "bg-violet-100 text-violet-700" },
+  announcement: { icon: Bell, color: "bg-orange-100 text-orange-700" },
+  event: { icon: CalendarDays, color: "bg-sky-100 text-sky-700" },
 };
 
 export function RecentActivity({ items }: { items: Activity[] }) {
   return (
-    <Panel title="Recent activity" action="View all">
-      <ul className="space-y-3.5">
-        {items.map((a) => (
-          <li key={a.id} className="flex items-baseline gap-2.5 text-sm">
-            <span className={`size-2 shrink-0 rounded-full ${dot[a.type]}`} />
-            <span className="flex-1">{a.text}</span>
-            <span className="text-xs text-muted-foreground">{a.time}</span>
-          </li>
-        ))}
+    <article className="min-w-0 rounded-xl border bg-card p-4 shadow-sm">
+      <h2 className="text-sm font-semibold">Recent Activity &amp; Notifications</h2>
+
+      <ul className="mt-3 max-h-64 space-y-3 overflow-y-auto">
+        {items.map((a) => {
+          const { icon: Icon, color } = activityStyle[a.type];
+
+          return (
+            <li key={a.id} className="flex items-start gap-3">
+              <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${color}`}>
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm">{a.text}</p>
+                <p className="text-xs text-muted-foreground">{a.time}</p>
+              </div>
+            </li>
+          );
+        })}
       </ul>
-    </Panel>
+    </article>
   );
 }
 

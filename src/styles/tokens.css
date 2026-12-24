@@ -15,7 +15,7 @@
   --color-accent: #a8430f;
 
   /* Font Families */
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-display: var(--font-inter), Arial, sans-serif;
 
   /* Typography Scale */
   --text-xs: 0.75rem;
@@ -44,7 +44,14 @@
   --tracking-normal: 0;
   --tracking-wide: 0.025em;
 
-  
+  /* ERP Spacing Tokens */
+/* ERP Spacing Tokens */
+--erp-page-x: 1rem;
+--erp-page-y: 1rem;
+--erp-section: 1.25rem;
+--erp-component: 1rem;
+--erp-element: 0.5rem;
+--erp-control-gap: 0.75rem;
 
    /* School ERP Shadows */
   --shadow-erp-sm: 0 1px 2px rgb(0 0 0 / 0.05);

@@ -16,6 +16,14 @@
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-display);
 
+  /* ERP Spacing Utilities */
+  --spacing-page-x: var(--erp-page-x);
+  --spacing-page-y: var(--erp-page-y);
+  --spacing-section: var(--erp-section);
+  --spacing-component: var(--erp-component);
+  --spacing-element: var(--erp-element);
+  --spacing-control-gap: var(--erp-control-gap);
+
   /* Sidebar */
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
