@@ -20,7 +20,7 @@ import {
 import { Panel } from "@/components/molecules/panel";
 import type { DashboardCharts } from "@/features/dashboard/types/dashboard.types";
 
-const GRID = "#eee9de";
+const GRID = "var(--border)";
 const BLUE = "#2f5bd8";
 const GREEN = "#059669";
 const PURPLE = "#7c3aed";
@@ -30,8 +30,20 @@ const axis = {
   tickLine: false,
   axisLine: false,
   fontSize: 12,
-  stroke: "#4f5a6e",
+  stroke: "var(--muted-foreground)",
 } as const;
+
+const tooltipProps = {
+  contentStyle: {
+    backgroundColor: "var(--popover)",
+    borderColor: "var(--border)",
+    color: "var(--popover-foreground)",
+    borderRadius: "var(--radius)",
+  },
+  labelStyle: {
+    color: "var(--popover-foreground)",
+  },
+};
 
 function Chart({ children }: { children: React.ReactElement }) {
   return (
@@ -86,7 +98,7 @@ function AreaPanel({
           />
           <XAxis dataKey={xKey} {...axis} />
           <YAxis domain={yDomain} unit={unit} width={yWidth} {...axis} />
-          <Tooltip />
+          <Tooltip {...tooltipProps} />
 
           <Area
             type="monotone"
@@ -131,7 +143,7 @@ export function TrendCharts({ data }: { data: DashboardCharts }) {
             />
             <XAxis dataKey="month" {...axis} />
             <YAxis width={42} {...axis} />
-            <Tooltip />
+            <Tooltip {...tooltipProps} />
             <Bar
               dataKey="amount"
               name="Fee collection (₹ lakh)"
@@ -162,7 +174,7 @@ export function BranchComparison({
           />
           <XAxis dataKey="branchName" {...axis} />
           <YAxis width={42} {...axis} />
-          <Tooltip />
+          <Tooltip {...tooltipProps} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
           <Bar
             dataKey="students"
@@ -205,7 +217,7 @@ export function AdmissionsFunnel({
             width={100}
             {...axis}
           />
-          <Tooltip />
+          <Tooltip {...tooltipProps} />
           <Bar
             dataKey="count"
             name="Admissions"
@@ -244,6 +256,7 @@ export function FinanceCashflow({
             {...axis}
           />
           <Tooltip
+            {...tooltipProps}
             formatter={(value) =>
               `₹${Number(value).toLocaleString("en-IN")}`
             }
@@ -293,7 +306,7 @@ export function ClassDistribution({
                   <Cell key={item.name} fill={item.color} />
                 ))}
               </Pie>
-              <Tooltip />
+              <Tooltip {...tooltipProps} />
             </PieChart>
           </ResponsiveContainer>
         </div>
@@ -330,7 +343,7 @@ export function ExamPerformance({
           />
           <XAxis dataKey="name" {...axis} />
           <YAxis domain={[0, 100]} width={42} {...axis} />
-          <Tooltip />
+          <Tooltip {...tooltipProps} />
           <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
           <Bar
             dataKey="appeared"

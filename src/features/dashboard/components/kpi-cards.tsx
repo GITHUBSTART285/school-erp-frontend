@@ -19,10 +19,10 @@ const styles: Record<Kpi["key"], { icon: LucideIcon; color: string }> = {
   attendance: { icon: CalendarCheck, color: "bg-violet-700" },
   fees: { icon: Wallet, color: "bg-orange-700" },
   pending: { icon: CircleAlert, color: "bg-red-600" },
-  staff: { icon: Briefcase, color: "bg-emerald-100 text-emerald-700" },
-  expenses: { icon: Receipt, color: "bg-orange-100 text-orange-700" },
-  enquiries: { icon: UserPlus, color: "bg-cyan-100 text-cyan-700" },
-  exams: { icon: ClipboardList, color: "bg-sky-100 text-sky-700" },
+  staff: { icon: Briefcase, color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" },
+  expenses: { icon: Receipt, color: "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300" },
+  enquiries: { icon: UserPlus, color: "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300" },
+  exams: { icon: ClipboardList, color: "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300" },
 };
 
 const PRIMARY: Kpi["key"][] = ["students", "teachers", "attendance", "fees", "pending"];

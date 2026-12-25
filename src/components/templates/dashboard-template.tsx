@@ -19,7 +19,7 @@ export function DashboardTemplate({
       <AppSidebar />
       <SidebarInset>
         <Header />
-        <main className="flex flex-1 flex-col gap-component px-page-x py-page-y md:p-6">
+        <main className="flex flex-1 flex-col gap-component px-page-x py-page-y">
           {children}
         </main>
       </SidebarInset>

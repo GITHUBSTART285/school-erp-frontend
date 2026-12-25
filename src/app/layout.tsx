@@ -2,6 +2,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { uiConfig } from "@/config/ui.config";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/theme-provider";
 
@@ -28,15 +29,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" suppressHydrationWarning>
+    <html lang="en-IN" className={inter.variable} suppressHydrationWarning>
       <body
         className={`${inter.className} flex min-h-full flex-col bg-background text-foreground`}
         suppressHydrationWarning
       >
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          enableSystem
+          defaultTheme={uiConfig.theme.defaultTheme}
+          enableSystem={uiConfig.theme.enableSystemTheme}
+          storageKey={uiConfig.theme.storageKey}
           disableTransitionOnChange
         >
           <TooltipProvider>{children}</TooltipProvider>

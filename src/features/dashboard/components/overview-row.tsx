@@ -19,10 +19,10 @@ const rupees = (value: number) => `₹${value.toLocaleString("en-IN")}`;
 
 // TODO: backend judne par payment mode ka breakup API se aayega
 const DEMO_MODES = [
-  { label: "Cash", share: 0.25, tone: "bg-emerald-50 text-emerald-700" },
-  { label: "UPI", share: 0.45, tone: "bg-violet-50 text-violet-700" },
-  { label: "Bank", share: 0.2, tone: "bg-blue-50 text-blue-700" },
-  { label: "Cheque", share: 0.1, tone: "bg-amber-50 text-amber-800" },
+  { label: "Cash", share: 0.25, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  { label: "UPI", share: 0.45, tone: "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" },
+  { label: "Bank", share: 0.2, tone: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
+  { label: "Cheque", share: 0.1, tone: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
 ];
 
 const links = [
@@ -78,7 +78,7 @@ export function OverviewRow({
         </div>
 
         <div className="mt-2">
-          <Amount label="Pending" value={fees.pending} tone="bg-red-50 text-red-700" />
+          <Amount label="Pending" value={fees.pending} tone="bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300" />
         </div>
       </article>
 
@@ -91,11 +91,11 @@ export function OverviewRow({
             <Amount
               label="Net balance"
               value={latest.income - latest.expenses}
-              tone="bg-violet-50 text-violet-700"
+              tone="bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
             />
             <div className="grid grid-cols-2 gap-3">
-              <Amount label="Income" value={latest.income} tone="bg-emerald-50 text-emerald-700" />
-              <Amount label="Expense" value={latest.expenses} tone="bg-red-50 text-red-700" />
+              <Amount label="Income" value={latest.income} tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" />
+              <Amount label="Expense" value={latest.expenses} tone="bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300" />
             </div>
           </div>
         ) : (

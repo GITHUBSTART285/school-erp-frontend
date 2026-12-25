@@ -3,33 +3,42 @@
    School ERP - Theme Variables
    ========================================= */
 
-/* Default theme variables */
+/* Default / Light theme variables */
 :root {
-  --background: #f8fafc;
-  --foreground: #14213d;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
 
   --card: #ffffff;
-  --card-foreground: #14213d;
+  --card-foreground: var(--color-ink);
 
   --popover: #ffffff;
-  --popover-foreground: #14213d;
+  --popover-foreground: var(--color-ink);
 
   --primary: #6d4ce8;
   --primary-foreground: #ffffff;
 
   --secondary: #f1f5f9;
-  --secondary-foreground: #14213d;
+  --secondary-foreground: var(--color-ink);
 
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #4f5a6e;
 
+  /* Subtle interactive hover/focus surface (used by shadcn bg-accent) */
   --accent: #f1edff;
   --accent-foreground: #5135b5;
 
+  /* Accessible inline link tokens (distinct from --accent surface) */
+  --link: #5135b5;
+  --link-hover: #6d4ce8;
+
+  /* Semantic status tokens */
+  --success: #047857;
+  --warning: #a8430f;
+  --info: #2f5bd8;
   --destructive: #dc5454;
 
-  --border: #e2e8f0;
-  --input: #e2e8f0;
+  --border: #e4e0d6;
+  --input: #e4e0d6;
   --ring: #8065ef;
 
   --chart-1: #6d4ce8;
@@ -40,12 +49,13 @@
 
   --radius: 0.625rem;
 
-  --sidebar: #0e2250;
+  --sidebar: var(--color-navy-900);
   --sidebar-foreground: #d5def5;
   --sidebar-primary: #6d4ce8;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #6d4ce8;
   --sidebar-accent-foreground: #ffffff;
+  --sidebar-surface: var(--color-navy-700);
   --sidebar-border: #22396f;
   --sidebar-ring: #8065ef;
 }
@@ -70,9 +80,18 @@
   --muted: #273449;
   --muted-foreground: #a3afc2;
 
+  /* Subtle interactive hover/focus surface (used by shadcn bg-accent) */
   --accent: #273449;
   --accent-foreground: #f1f5f9;
 
+  /* Accessible inline link tokens (distinct from --accent surface) */
+  --link: #b4a4fa;
+  --link-hover: #c4b5fd;
+
+  /* Semantic status tokens */
+  --success: #34d399;
+  --warning: #fbbf24;
+  --info: #38bdf8;
   --destructive: #dc5454;
 
   --border: #334155;
@@ -90,43 +109,8 @@
   --sidebar-primary: #8b75f5;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #273449;
-  --sidebar-accent-foreground: #ffffff;
+  --sidebar-accent-foreground: #f1f5f9;
+  --sidebar-surface: #273449;
   --sidebar-border: #334155;
   --sidebar-ring: #8b75f5;
-}
-
-/* School ERP light theme */
-:root:not(.dark) {
-  --background: #f8fafc;
-  --foreground: #14213d;
-
-  --card: #ffffff;
-  --card-foreground: #14213d;
-
-  --popover: #ffffff;
-  --popover-foreground: #14213d;
-
-  --primary: #6d4ce8;
-  --primary-foreground: #ffffff;
-
-  --secondary: #f1f5f9;
-  --secondary-foreground: #14213d;
-
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-
-  --accent: #f1edff;
-  --accent-foreground: #5135b5;
-
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #8065ef;
-  --sidebar: #11142d;
-  --sidebar-foreground: #d5d9f0;
-  --sidebar-primary: #4f46e5;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #4f46e5;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #252a4d;
-  --sidebar-ring: #818cf8;
 }

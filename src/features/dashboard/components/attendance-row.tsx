@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { StaffAttendanceCard } from "@/features/dashboard/components/staff-attendance-card";
 import type { DashboardSummary } from "@/features/dashboard/types/dashboard.types";
 
 const card = "min-w-0 rounded-xl border bg-card p-4 shadow-sm";
@@ -32,11 +33,11 @@ export function AttendanceRow({
           </Link>
         </div>
 
-        <div className="mt-3 grid grid-cols-4 gap-2">
-          <Stat label="Present" value={attendance.present} tone="bg-emerald-50 text-emerald-700" />
-          <Stat label="Absent" value={attendance.absent} tone="bg-red-50 text-red-700" />
-          <Stat label="Late" value={DEMO_LATE} tone="bg-amber-50 text-amber-800" />
-          <Stat label="Unmarked classes" value={attendance.unmarkedClasses} tone="bg-slate-100 text-slate-700" />
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="Present" value={attendance.present} tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" />
+          <Stat label="Absent" value={attendance.absent} tone="bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300" />
+          <Stat label="Late" value={DEMO_LATE} tone="bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" />
+          <Stat label="Unmarked classes" value={attendance.unmarkedClasses} tone="bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300" />
         </div>
 
         <p className="mt-4 text-xs text-muted-foreground">Class-wise present % (Demo)</p>
@@ -48,7 +49,7 @@ export function AttendanceRow({
               title={`Class ${index + 1}: ${percent === null ? "unmarked" : `${percent}%`}`}
             >
               <span
-                className={`w-full rounded-t ${percent === null ? "bg-slate-200" : "bg-emerald-600"}`}
+                className={`w-full rounded-t ${percent === null ? "bg-slate-200 dark:bg-slate-700" : "bg-emerald-600"}`}
                 style={{ height: `${percent ?? 8}%` }}
                 aria-hidden="true"
               />
@@ -59,12 +60,7 @@ export function AttendanceRow({
         </ul>
       </article>
 
-      <article className={card}>
-        <h2 className="text-sm font-semibold">Staff Attendance · Today</h2>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Staff attendance data is not available yet.
-        </p>
-      </article>
+      <StaffAttendanceCard />
     </>
   );
 }
