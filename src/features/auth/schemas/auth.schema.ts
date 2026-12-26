@@ -1,25 +1,15 @@
-export type AttendanceStatus =
-  | "PRESENT"
-  | "ABSENT"
-  | "LATE"
-  | "LEAVE";
+import { z } from "zod";
 
-export interface AttendanceRecord {
-  id: string;
-  studentId: string;
-  studentName: string;
-  rollNumber: string;
-  className: string;
-  section: string;
-  date: string;
-  status: AttendanceStatus;
-}
+export const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email is required")
+    .pipe(z.email("Enter a valid email address")),
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .min(8, "Password must be at least 8 characters"),
+});
 
-export interface AttendanceSummary {
-  totalStudents: number;
-  present: number;
-  absent: number;
-  late: number;
-  leave: number;
-  attendancePercentage: number;
-}
+export type LoginValues = z.infer<typeof loginSchema>;

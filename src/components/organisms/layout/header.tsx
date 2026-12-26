@@ -2,10 +2,11 @@
 
 import { useSyncExternalStore } from "react";
 import { useTheme } from "@teispace/next-themes";
-import { Bell, Search, Sun, Moon } from "lucide-react";
+import { Bell, Sun, Moon } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { GlobalSearch } from "@/features/search/components/global-search";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,15 +44,7 @@ export function Header() {
     <header className="flex h-16 shrink-0 items-center gap-control-gap border-b bg-card px-page-x">
       <SidebarTrigger className="-ml-1" />
 
-      <label className="relative hidden min-w-0 max-w-xl flex-1 md:block">
-        <span className="sr-only">Search</span>
-        <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-        <input
-          type="search"
-          placeholder="Search anywhere: menus, students, admission no, mobile..."
-          className="h-9 w-full rounded-lg border bg-card pl-9 pr-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        />
-      </label>
+      <GlobalSearch className="hidden md:block" />
 
       <div className="ml-auto flex items-center gap-element">
         <select aria-label="Branch" defaultValue="all" className={`hidden lg:block ${control}`}>

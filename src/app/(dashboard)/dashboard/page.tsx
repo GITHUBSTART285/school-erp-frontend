@@ -13,7 +13,7 @@ import {
 import { NeedsAttention, RecentActivity, UpcomingEvents } from "@/features/dashboard/components/info-panels";
 import { KpiCards } from "@/features/dashboard/components/kpi-cards";
 import { OverviewRow } from "@/features/dashboard/components/overview-row";
-
+import { StaffAttendanceCard } from "@/features/dashboard/components/staff-attendance-card";
 import {
   getAttentionItems,
   getDashboardCharts,
@@ -69,6 +69,7 @@ export default async function DashboardPage() {
         <RecentActivity items={activities.data} />
       </section>
 
+      
       <section aria-label="Attendance and fee collection trends" className="space-y-3">
         <h2 className="text-base font-semibold">Performance trends</h2>
         <TrendCharts data={charts.data} />
