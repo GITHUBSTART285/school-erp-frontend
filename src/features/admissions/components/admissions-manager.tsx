@@ -1,10 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
+  Eye,
   Pencil,
   Plus,
   Search,
@@ -14,31 +22,53 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/atoms/badge";
-import { Button } from "@/components/atoms/button";
+import { Button, buttonVariants } from "@/components/atoms/button";
 import { Card } from "@/components/atoms/card";
 import { Input } from "@/components/atoms/input";
 import { cn } from "@/lib/utils";
 import {
   CLASS_NAMES,
   DEMO_BRANCHES,
+  ENQUIRY_STATUSES,
   ENQUIRY_TYPES,
+  getTodayIsoDate,
 } from "@/features/admissions/schemas/admission.schema";
 import type { AdmissionPage } from "@/features/admissions/services/admissions.service";
 import type {
   AdmissionBranch,
   AdmissionEnquiry,
+  EnquiryStatus,
   EnquiryType,
 } from "@/features/admissions/types/admission.types";
 import { AdmissionFormDialog } from "./admission-form-dialog";
+import { AdmissionStatusBadge } from "./admission-status-badge";
 
 const filterSelectCls =
   "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-40";
+
+const subscribe = () => () => {};
+const getTodaySnapshot = () => getTodayIsoDate();
+const getServerTodaySnapshot = () => null;
+
+function getLatestReminder(item: AdmissionEnquiry): string | null {
+  const status: EnquiryStatus = item.status ?? "New";
+  if (status === "Not interested") return null;
+  return (
+    item.followUps?.find((entry) => Boolean(entry.nextReminderDate))
+      ?.nextReminderDate ?? null
+  );
+}
 
 export function AdmissionsManager({ data }: { data: AdmissionPage }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [navPending, startNav] = useTransition();
+  const todayIst = useSyncExternalStore(
+    subscribe,
+    getTodaySnapshot,
+    getServerTodaySnapshot,
+  );
 
   const paramsString = params.toString();
   const currentQ = params.get("q") ?? "";
@@ -53,6 +83,11 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
   const rawClass = params.get("class");
   const currentClass =
     rawClass && CLASS_NAMES.includes(rawClass) ? rawClass : "all";
+  const rawStatus = params.get("status");
+  const currentStatus =
+    rawStatus && ENQUIRY_STATUSES.includes(rawStatus as EnquiryStatus)
+      ? rawStatus
+      : "all";
 
   const [q, setQ] = useState(currentQ);
   const [prevUrlQ, setPrevUrlQ] = useState(currentQ);
@@ -109,6 +144,7 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
       branch: null,
       type: null,
       class: null,
+      status: null,
       page: null,
     });
   }
@@ -117,7 +153,8 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
     currentQ.trim() !== "" ||
     currentBranch !== "all" ||
     currentType !== "all" ||
-    currentClass !== "all";
+    currentClass !== "all" ||
+    currentStatus !== "all";
 
   const totalPages = Math.max(1, data.totalPages);
   const currentPage = Math.min(Math.max(1, data.page), totalPages);
@@ -164,6 +201,14 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
                 {currentClass}
               </Badge>
             ) : null}
+            {currentStatus !== "all" ? (
+              <Badge
+                variant="outline"
+                className="rounded-md px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+              >
+                {currentStatus}
+              </Badge>
+            ) : null}
           </div>
 
           <Button onClick={openAdd} size="sm" className="h-9 self-start px-3.5 sm:self-auto">
@@ -172,8 +217,8 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
           </Button>
         </div>
 
-        <div className="flex flex-col gap-2.5 border-b bg-muted/30 px-4 py-2.5 lg:flex-row lg:items-center">
-          <div className="relative min-w-0 flex-1 lg:max-w-sm">
+        <div className="flex flex-col gap-2.5 border-b bg-muted/30 px-4 py-2.5 xl:flex-row xl:items-center">
+          <div className="relative min-w-0 flex-1 xl:max-w-sm">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -244,6 +289,20 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
               ))}
             </select>
 
+            <select
+              value={currentStatus}
+              onChange={(e) => updateParams({ status: e.target.value, page: null })}
+              aria-label="Filter by status"
+              className={filterSelectCls}
+            >
+              <option value="all">All statuses</option>
+              {ENQUIRY_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+
             {hasFilters ? (
               <Button
                 type="button"
@@ -268,6 +327,8 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
                   "Branch",
                   "Type",
                   "Target Class",
+                  "Status",
+                  "Reminder",
                   "Parent",
                   "Phone",
                   "Source",
@@ -285,7 +346,7 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
             <tbody className="divide-y divide-border">
               {data.items.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center">
+                  <td colSpan={12} className="px-4 py-8 text-center">
                     <div className="mx-auto flex max-w-xs flex-col items-center gap-2.5">
                       <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/60 text-muted-foreground">
                         {hasFilters ? (
@@ -319,61 +380,113 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
                   </td>
                 </tr>
               ) : (
-                data.items.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="transition-colors hover:bg-muted/40"
-                  >
-                    <td className="whitespace-nowrap px-4 py-2.5">
-                      <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                        {item.enquiryNo}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 font-medium text-foreground">
-                      {item.childName}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
-                      {item.branch}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5">
-                      <Badge
-                        variant="secondary"
-                        className="rounded-md px-2 py-0.5 text-[11px] font-medium"
-                      >
-                        {item.enquiryType}
-                      </Badge>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5">
-                      <span className="rounded-md border bg-secondary/60 px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                        {item.targetClass}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-foreground">
-                      {item.parentName}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-muted-foreground">
-                      {item.phone}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
-                      {item.leadSource}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
-                      {item.assignedCounselor}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => openEdit(item)}
-                        aria-label={`Edit ${item.childName}`}
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        <Pencil aria-hidden="true" />
-                      </Button>
-                    </td>
-                  </tr>
-                ))
+                data.items.map((item) => {
+                  const latestReminder = getLatestReminder(item);
+                  const isOverdue = Boolean(
+                    todayIst && latestReminder && latestReminder < todayIst,
+                  );
+                  const isToday = Boolean(
+                    todayIst && latestReminder && latestReminder === todayIst,
+                  );
+
+                  return (
+                    <tr
+                      key={item.id}
+                      className="transition-colors hover:bg-muted/40"
+                    >
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
+                          {item.enquiryNo}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        <Link
+                          href={`/admissions/${encodeURIComponent(item.id)}`}
+                          className="font-medium text-link underline-offset-2 hover:text-link-hover hover:underline"
+                        >
+                          {item.childName}
+                        </Link>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
+                        {item.branch}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        <Badge
+                          variant="secondary"
+                          className="rounded-md px-2 py-0.5 text-[11px] font-medium"
+                        >
+                          {item.enquiryType}
+                        </Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        <span className="rounded-md border bg-secondary/60 px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                          {item.targetClass}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        <AdmissionStatusBadge status={item.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        {latestReminder ? (
+                          isOverdue ? (
+                            <Badge className="bg-destructive/10 font-semibold tabular-nums text-destructive">
+                              {latestReminder} · Overdue
+                            </Badge>
+                          ) : isToday ? (
+                            <Badge className="bg-warning/10 font-semibold tabular-nums text-warning">
+                              {latestReminder} · Today
+                            </Badge>
+                          ) : (
+                            <span className="tabular-nums text-muted-foreground">
+                              {latestReminder}
+                            </span>
+                          )
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-foreground">
+                        {item.parentName}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-muted-foreground">
+                        {item.phone}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
+                        {item.leadSource}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
+                        {item.assignedCounselor}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        <div className="flex items-center justify-end gap-0.5">
+                          <Link
+                            href={`/admissions/${encodeURIComponent(item.id)}`}
+                            aria-label={`View ${item.childName}`}
+                            className={cn(
+                              buttonVariants({
+                                variant: "ghost",
+                                size: "icon-sm",
+                              }),
+                              "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            <Eye aria-hidden="true" />
+                          </Link>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => openEdit(item)}
+                            aria-label={`Edit ${item.childName}`}
+                            className="text-muted-foreground hover:text-foreground"
+                          >
+                            <Pencil aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

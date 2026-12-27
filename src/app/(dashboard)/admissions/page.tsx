@@ -7,11 +7,13 @@ import { AdmissionsManager } from "@/features/admissions/components/admissions-m
 import {
   CLASS_NAMES,
   DEMO_BRANCHES,
+  ENQUIRY_STATUSES,
   ENQUIRY_TYPES,
 } from "@/features/admissions/schemas/admission.schema";
 import { getAdmissions } from "@/features/admissions/services/admissions.queries";
 import type {
   AdmissionBranch,
+  EnquiryStatus,
   EnquiryType,
 } from "@/features/admissions/types/admission.types";
 
@@ -24,6 +26,7 @@ type SearchParams = Promise<{
   branch?: string;
   type?: string;
   class?: string;
+  status?: string;
   page?: string;
 }>;
 
@@ -47,12 +50,17 @@ async function AdmissionsContent({
       : undefined;
   const targetClass =
     sp.class && CLASS_NAMES.includes(sp.class) ? sp.class : undefined;
+  const status =
+    sp.status && ENQUIRY_STATUSES.includes(sp.status as EnquiryStatus)
+      ? (sp.status as EnquiryStatus)
+      : undefined;
 
   const data = await getAdmissions({
     q: (sp.q ?? "").slice(0, 100),
     branch,
     enquiryType,
     targetClass,
+    status,
     page,
     pageSize: PAGE_SIZE,
   });
@@ -70,7 +78,8 @@ function TableSkeleton() {
           <Skeleton className="h-9 w-28 rounded-lg" />
         </div>
         <div className="flex flex-wrap gap-2.5 border-b bg-muted/30 px-4 py-2.5">
-          <Skeleton className="h-9 w-full rounded-lg lg:max-w-sm" />
+          <Skeleton className="h-9 w-full rounded-lg xl:max-w-sm" />
+          <Skeleton className="h-9 w-40 rounded-lg" />
           <Skeleton className="h-9 w-40 rounded-lg" />
           <Skeleton className="h-9 w-40 rounded-lg" />
           <Skeleton className="h-9 w-40 rounded-lg" />

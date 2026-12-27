@@ -1,8 +1,12 @@
+import { ENQUIRY_STATUSES } from "@/features/admissions/schemas/admission.schema";
 import type {
   AdmissionBranch,
   AdmissionEnquiry,
+  AdmissionFollowUp,
   AdmissionInput,
+  EnquiryStatus,
   EnquiryType,
+  FollowUpInput,
 } from "@/features/admissions/types/admission.types";
 
 export type AdmissionQuery = {
@@ -10,6 +14,7 @@ export type AdmissionQuery = {
   branch?: AdmissionBranch;
   enquiryType?: EnquiryType;
   targetClass?: string;
+  status?: EnquiryStatus;
   page?: number;
   pageSize?: number;
 };
@@ -29,6 +34,25 @@ const g = globalThis as unknown as {
 };
 const store: AdmissionEnquiry[] = (g.__admissions ??= []);
 
+function resolveStatus(status?: EnquiryStatus): EnquiryStatus {
+  return status && ENQUIRY_STATUSES.includes(status) ? status : "New";
+}
+
+function ensureNormalized() {
+  for (let i = 0; i < store.length; i += 1) {
+    const current = store[i];
+    const needsStatus = !current.status || !ENQUIRY_STATUSES.includes(current.status);
+    const needsFollowUps = !Array.isArray(current.followUps);
+    if (needsStatus || needsFollowUps) {
+      store[i] = {
+        ...current,
+        status: resolveStatus(current.status),
+        followUps: Array.isArray(current.followUps) ? current.followUps : [],
+      };
+    }
+  }
+}
+
 function nextEnquiryNo(): string {
   const used = new Set(store.map((item) => item.enquiryNo));
   let seq = (g.__admissionSeq ?? 1000) + 1;
@@ -42,6 +66,7 @@ function nextEnquiryNo(): string {
 export async function queryAdmissions(
   query: AdmissionQuery,
 ): Promise<AdmissionPage> {
+  ensureNormalized();
   const rawPage = query.page ?? 1;
   const requestedPage = Number.isFinite(rawPage)
     ? Math.max(1, Math.floor(rawPage))
@@ -62,6 +87,9 @@ export async function queryAdmissions(
       query.targetClass !== "all" &&
       item.targetClass !== query.targetClass
     ) {
+      return false;
+    }
+    if (query.status && resolveStatus(item.status) !== query.status) {
       return false;
     }
     if (!q) return true;
@@ -92,17 +120,21 @@ export async function queryAdmissions(
 export async function getAdmissionById(
   id: string,
 ): Promise<AdmissionEnquiry | null> {
+  ensureNormalized();
   return store.find((item) => item.id === id) ?? null;
 }
 
 export async function createAdmission(
   input: AdmissionInput,
 ): Promise<AdmissionEnquiry> {
+  ensureNormalized();
   const enquiry: AdmissionEnquiry = {
     ...input,
     id: crypto.randomUUID(),
     enquiryNo: nextEnquiryNo(),
     createdAt: new Date().toISOString(),
+    status: "New",
+    followUps: [],
   };
   store.unshift(enquiry);
   return enquiry;
@@ -112,11 +144,55 @@ export async function updateAdmission(
   id: string,
   input: AdmissionInput,
 ): Promise<AdmissionEnquiry | null> {
+  ensureNormalized();
   const index = store.findIndex((item) => item.id === id);
   if (index === -1) return null;
+  const current = store[index];
   store[index] = {
-    ...store[index],
+    ...current,
     ...input,
+    // Always preserve status and follow-up history on edit.
+    status: resolveStatus(current.status),
+    followUps: current.followUps ?? [],
   };
   return store[index];
+}
+
+export type AddFollowUpResult =
+  | { ok: true; enquiry: AdmissionEnquiry }
+  | { ok: false; message: string };
+
+export async function addAdmissionFollowUp(
+  id: string,
+  input: FollowUpInput,
+): Promise<AddFollowUpResult> {
+  ensureNormalized();
+  const index = store.findIndex((item) => item.id === id);
+  if (index === -1) {
+    return { ok: false, message: "Enquiry not found." };
+  }
+  const reminderDate = input.nextReminderDate?.trim() || null;
+  if (input.status === "Not interested" && reminderDate) {
+    return {
+      ok: false,
+      message: "Reminders are not allowed for Not interested enquiries.",
+    };
+  }
+
+  const followUp: AdmissionFollowUp = {
+    id: crypto.randomUUID(),
+    note: input.note,
+    status: input.status,
+    nextReminderDate: input.status === "Not interested" ? null : reminderDate,
+    createdAt: new Date().toISOString(),
+  };
+
+  const current = store[index];
+  store[index] = {
+    ...current,
+    status: input.status,
+    // Store newest first; follow-ups cannot be edited or deleted.
+    followUps: [followUp, ...(current.followUps ?? [])],
+  };
+  return { ok: true, enquiry: store[index] };
 }
