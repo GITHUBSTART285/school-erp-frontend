@@ -4,6 +4,8 @@ import type {
   Counselor,
   EnquiryStatus,
   EnquiryType,
+  EntranceStatus,
+  EntranceStatusInput,
   FollowUpInput,
   LeadSource,
 } from "@/features/admissions/schemas/admission.schema";
@@ -14,6 +16,8 @@ export type {
   Counselor,
   EnquiryStatus,
   EnquiryType,
+  EntranceStatus,
+  EntranceStatusInput,
   FollowUpInput,
   LeadSource,
 };
@@ -31,6 +35,7 @@ export type AdmissionEnquiry = AdmissionInput & {
   enquiryNo: string;
   createdAt: string;
   status?: EnquiryStatus;
+  entranceStatus?: EntranceStatus;
   followUps?: AdmissionFollowUp[];
   convertedStudentId?: string | null;
   convertedAt?: string | null;

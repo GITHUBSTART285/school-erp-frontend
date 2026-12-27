@@ -1,4 +1,7 @@
-import { ENQUIRY_STATUSES } from "@/features/admissions/schemas/admission.schema";
+import {
+  ENQUIRY_STATUSES,
+  ENTRANCE_STATUSES,
+} from "@/features/admissions/schemas/admission.schema";
 import type {
   AdmissionBranch,
   AdmissionEnquiry,
@@ -6,6 +9,7 @@ import type {
   AdmissionInput,
   EnquiryStatus,
   EnquiryType,
+  EntranceStatus,
   FollowUpInput,
 } from "@/features/admissions/types/admission.types";
 
@@ -15,6 +19,7 @@ export type AdmissionQuery = {
   enquiryType?: EnquiryType;
   targetClass?: string;
   status?: EnquiryStatus;
+  entranceStatus?: EntranceStatus;
   page?: number;
   pageSize?: number;
 };
@@ -38,15 +43,25 @@ function resolveStatus(status?: EnquiryStatus): EnquiryStatus {
   return status && ENQUIRY_STATUSES.includes(status) ? status : "New";
 }
 
+function resolveEntranceStatus(status?: EntranceStatus): EntranceStatus {
+  return status && ENTRANCE_STATUSES.includes(status)
+    ? status
+    : "Not required";
+}
+
 function ensureNormalized() {
   for (let i = 0; i < store.length; i += 1) {
     const current = store[i];
     const needsStatus = !current.status || !ENQUIRY_STATUSES.includes(current.status);
+    const needsEntrance =
+      !current.entranceStatus ||
+      !ENTRANCE_STATUSES.includes(current.entranceStatus);
     const needsFollowUps = !Array.isArray(current.followUps);
-    if (needsStatus || needsFollowUps) {
+    if (needsStatus || needsEntrance || needsFollowUps) {
       store[i] = {
         ...current,
         status: resolveStatus(current.status),
+        entranceStatus: resolveEntranceStatus(current.entranceStatus),
         followUps: Array.isArray(current.followUps) ? current.followUps : [],
       };
     }
@@ -92,6 +107,12 @@ export async function queryAdmissions(
     if (query.status && resolveStatus(item.status) !== query.status) {
       return false;
     }
+    if (
+      query.entranceStatus &&
+      resolveEntranceStatus(item.entranceStatus) !== query.entranceStatus
+    ) {
+      return false;
+    }
     if (!q) return true;
     const fields = [
       item.enquiryNo,
@@ -134,6 +155,7 @@ export async function createAdmission(
     enquiryNo: nextEnquiryNo(),
     createdAt: new Date().toISOString(),
     status: "New",
+    entranceStatus: "Not required",
     followUps: [],
   };
   store.unshift(enquiry);
@@ -151,8 +173,9 @@ export async function updateAdmission(
   store[index] = {
     ...current,
     ...input,
-    // Always preserve status, follow-up history, and conversion state on edit.
+    // Always preserve status, entrance status, follow-up history, and conversion state on edit.
     status: resolveStatus(current.status),
+    entranceStatus: resolveEntranceStatus(current.entranceStatus),
     followUps: current.followUps ?? [],
     convertedStudentId: current.convertedStudentId ?? null,
     convertedAt: current.convertedAt ?? null,
@@ -193,8 +216,29 @@ export async function addAdmissionFollowUp(
   store[index] = {
     ...current,
     status: input.status,
+    entranceStatus: resolveEntranceStatus(current.entranceStatus),
     // Store newest first; follow-ups cannot be edited or deleted.
     followUps: [followUp, ...(current.followUps ?? [])],
+  };
+  return { ok: true, enquiry: store[index] };
+}
+
+export type UpdateEntranceStatusResult =
+  | { ok: true; enquiry: AdmissionEnquiry }
+  | { ok: false; message: string };
+
+export async function updateAdmissionEntranceStatus(
+  id: string,
+  entranceStatus: EntranceStatus,
+): Promise<UpdateEntranceStatusResult> {
+  ensureNormalized();
+  const index = store.findIndex((item) => item.id === id);
+  if (index === -1) {
+    return { ok: false, message: "Enquiry not found." };
+  }
+  store[index] = {
+    ...store[index],
+    entranceStatus,
   };
   return { ok: true, enquiry: store[index] };
 }

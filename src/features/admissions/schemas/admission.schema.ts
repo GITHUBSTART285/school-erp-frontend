@@ -18,6 +18,13 @@ export const ENQUIRY_STATUSES = [
   "Not interested",
 ] as const;
 
+export const ENTRANCE_STATUSES = [
+  "Not required",
+  "Scheduled",
+  "Passed",
+  "Failed",
+] as const;
+
 export const LEAD_SOURCES = [
   "Newspaper",
   "Website",
@@ -125,10 +132,18 @@ export const followUpSchema = z
     }
   });
 
+export const entranceStatusSchema = z.object({
+  entranceStatus: z.enum(ENTRANCE_STATUSES, {
+    message: "Select entrance status",
+  }),
+});
+
 export type AdmissionBranch = (typeof DEMO_BRANCHES)[number];
 export type EnquiryType = (typeof ENQUIRY_TYPES)[number];
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
+export type EntranceStatus = (typeof ENTRANCE_STATUSES)[number];
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 export type Counselor = (typeof COUNSELORS)[number];
 export type AdmissionInput = z.infer<typeof admissionSchema>;
 export type FollowUpInput = z.infer<typeof followUpSchema>;
+export type EntranceStatusInput = z.infer<typeof entranceStatusSchema>;

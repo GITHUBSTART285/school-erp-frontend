@@ -3,6 +3,7 @@
 import { updateTag } from "next/cache";
 import {
   admissionSchema,
+  entranceStatusSchema,
   followUpSchema,
 } from "@/features/admissions/schemas/admission.schema";
 import {
@@ -11,6 +12,7 @@ import {
   getAdmissionById,
   markAdmissionConverted,
   updateAdmission,
+  updateAdmissionEntranceStatus,
 } from "@/features/admissions/services/admissions.service";
 import { studentSchema } from "@/features/students/schemas/student.schema";
 import { createStudent } from "@/features/students/services/students.service";
@@ -81,6 +83,42 @@ export async function addFollowUpAction(
     return {
       ok: false,
       message: "Could not save follow-up. Please try again.",
+    };
+  }
+
+  updateTag("admissions");
+  return { ok: true };
+}
+
+export async function updateEntranceStatusAction(
+  enquiryId: string,
+  raw: unknown,
+): Promise<ActionResult> {
+  const parsed = entranceStatusSchema.safeParse(raw);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.map(String).join(".");
+      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
+    }
+    return {
+      ok: false,
+      message:
+        parsed.error.issues[0]?.message ?? "Select a valid entrance status.",
+      fieldErrors,
+    };
+  }
+
+  try {
+    const result = await updateAdmissionEntranceStatus(
+      enquiryId,
+      parsed.data.entranceStatus,
+    );
+    if (!result.ok) return { ok: false, message: result.message };
+  } catch {
+    return {
+      ok: false,
+      message: "Could not update entrance status. Please try again.",
     };
   }
 

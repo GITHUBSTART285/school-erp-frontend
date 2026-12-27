@@ -39,11 +39,13 @@ import { cn } from "@/lib/utils";
 import {
   addFollowUpAction,
   convertEnquiryAction,
+  updateEntranceStatusAction,
 } from "@/app/(dashboard)/admissions/actions";
 import { StudentFormDialog } from "@/features/students/components/student-form-dialog";
 import type { StudentInput } from "@/features/students/types/student.types";
 import {
   ENQUIRY_STATUSES,
+  ENTRANCE_STATUSES,
   followUpSchema,
   getTodayIsoDate,
   type FollowUpInput,
@@ -51,9 +53,13 @@ import {
 import type {
   AdmissionEnquiry,
   EnquiryStatus,
+  EntranceStatus,
 } from "@/features/admissions/types/admission.types";
 import { AdmissionFormDialog } from "./admission-form-dialog";
-import { AdmissionStatusBadge } from "./admission-status-badge";
+import {
+  AdmissionStatusBadge,
+  EntranceStatusBadge,
+} from "./admission-status-badge";
 
 const selectCls =
   "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40";
@@ -91,12 +97,48 @@ export function AdmissionDetail({ enquiry }: { enquiry: AdmissionEnquiry }) {
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const submittingRef = useRef(false);
+  const [entranceDraft, setEntranceDraft] = useState<EntranceStatus | null>(null);
+  const [entranceError, setEntranceError] = useState<string | null>(null);
+  const [entrancePending, startEntranceTransition] = useTransition();
+  const entranceSubmittingRef = useRef(false);
 
   const currentStatus: EnquiryStatus = enquiry.status ?? "New";
+  const currentEntranceStatus: EntranceStatus =
+    enquiry.entranceStatus ?? "Not required";
+  const selectedEntranceStatus = entranceDraft ?? currentEntranceStatus;
   const followUps = enquiry.followUps ?? [];
   const isConverted = Boolean(enquiry.convertedStudentId);
   const canConvert = currentStatus === "Confirmed" && !isConverted;
   const minDate = getTodayIsoDate();
+
+  function handleSaveEntranceStatus() {
+    if (
+      entranceSubmittingRef.current ||
+      selectedEntranceStatus === currentEntranceStatus
+    ) {
+      return;
+    }
+    entranceSubmittingRef.current = true;
+    setEntranceError(null);
+    const nextStatus = selectedEntranceStatus;
+
+    startEntranceTransition(async () => {
+      try {
+        const res = await updateEntranceStatusAction(enquiry.id, {
+          entranceStatus: nextStatus,
+        });
+        if (res.ok) {
+          setEntranceDraft(null);
+          return;
+        }
+        setEntranceError(res.message);
+      } catch {
+        setEntranceError("Could not update entrance status. Please try again.");
+      } finally {
+        entranceSubmittingRef.current = false;
+      }
+    });
+  }
 
   function openConvert() {
     setConvertDefaults({
@@ -270,6 +312,52 @@ export function AdmissionDetail({ enquiry }: { enquiry: AdmissionEnquiry }) {
           <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <DetailItem label="Enquiry No" value={enquiry.enquiryNo} />
             <DetailItem label="Status" value={currentStatus} />
+            <div className="space-y-1.5">
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Entrance Status
+              </dt>
+              <dd className="space-y-2">
+                <EntranceStatusBadge status={currentEntranceStatus} />
+                <fieldset
+                  disabled={entrancePending}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <select
+                    aria-label="Entrance status"
+                    value={selectedEntranceStatus}
+                    onChange={(event) => {
+                      setEntranceError(null);
+                      setEntranceDraft(event.target.value as EntranceStatus);
+                    }}
+                    className={cn(selectCls, "h-8 w-auto min-w-36 text-xs")}
+                  >
+                    {ENTRANCE_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSaveEntranceStatus}
+                    disabled={
+                      entrancePending ||
+                      selectedEntranceStatus === currentEntranceStatus
+                    }
+                    className="h-8"
+                  >
+                    {entrancePending ? "Saving..." : "Update"}
+                  </Button>
+                </fieldset>
+                {entranceError ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    {entranceError}
+                  </p>
+                ) : null}
+              </dd>
+            </div>
             <DetailItem label="Branch" value={enquiry.branch} />
             <DetailItem label="Enquiry Type" value={enquiry.enquiryType} />
             <DetailItem label="Target Class" value={enquiry.targetClass} />

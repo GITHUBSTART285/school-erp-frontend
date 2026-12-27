@@ -1,9 +1,22 @@
 import { z } from "zod";
 
-export const CLASS_NAMES = Array.from(
-  { length: 12 },
-  (_, i) => `Class ${i + 1}`
-) as [string, ...string[]];
+export const CLASS_NAMES = [
+  "Nursery",
+  "LKG",
+  "UKG",
+  "Class 1",
+  "Class 2",
+  "Class 3",
+  "Class 4",
+  "Class 5",
+  "Class 6",
+  "Class 7",
+  "Class 8",
+  "Class 9",
+  "Class 10",
+  "Class 11",
+  "Class 12",
+] as [string, ...string[]];
 
 export const SECTIONS = ["A", "B", "C", "D"] as const;
 

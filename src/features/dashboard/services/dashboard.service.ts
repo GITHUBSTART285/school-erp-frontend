@@ -2,6 +2,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 
 import { getAdmissionDashboardMetrics } from "@/features/admissions/services/admissions.service";
+import { CLASS_NAMES } from "@/features/students/schemas/student.schema";
 import type {
   Activity,
   ApiResponse,
@@ -31,6 +32,9 @@ const ok = <T,>(data: T): ApiResponse<T> => ({
 // --------------------------------------------------
 
 const HEAT_PATTERN = [
+  "33233",
+  "32333",
+  "23332",
   "33332",
   "33323",
   "23333",
@@ -236,11 +240,11 @@ const CHARTS: DashboardCharts = {
 
   // Existing exam performance
   exams: [
-    { name: "Class 6", appeared: 98, pass: 85 },
-    { name: "Class 7", appeared: 96, pass: 82 },
-    { name: "Class 8", appeared: 94, pass: 80 },
-    { name: "Class 9", appeared: 92, pass: 81 },
-    { name: "Class 10", appeared: 90, pass: 82 },
+    { name: CLASS_NAMES[8], appeared: 98, pass: 85 },
+    { name: CLASS_NAMES[9], appeared: 96, pass: 82 },
+    { name: CLASS_NAMES[10], appeared: 94, pass: 80 },
+    { name: CLASS_NAMES[11], appeared: 92, pass: 81 },
+    { name: CLASS_NAMES[12], appeared: 90, pass: 82 },
   ],
 
   heatmap: HEATMAP,
@@ -270,7 +274,7 @@ const ACTIVITIES: Activity[] = [
   {
     id: "activity-3",
     type: "attendance",
-    text: "Attendance updated for Class 8",
+    text: `Attendance updated for ${CLASS_NAMES[10]}`,
     time: "4 hrs ago",
     actor: "Teacher",
     branchName: "Branch B",

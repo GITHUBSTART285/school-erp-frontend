@@ -8,6 +8,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { Panel } from "@/components/molecules/panel";
+import { CLASS_NAMES } from "@/features/students/schemas/student.schema";
 import type {
   Activity,
   AttentionItem,
@@ -129,19 +130,25 @@ const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export function AttendanceHeatmap({ grid }: { grid: number[][] }) {
   return (
     <Panel title="Attendance by class" action="This week">
-      <div className="grid grid-cols-[18px_repeat(6,1fr)] gap-[3px]">
+      <div className="grid grid-cols-[44px_repeat(6,1fr)] gap-[3px]">
         <div />
         {days.map((day) => (
           <div key={day} className="text-center text-[11px] text-muted-foreground">{day}</div>
         ))}
-        {grid.map((row, index) => (
-          <Fragment key={index}>
-            <div className="self-center text-[11px] text-muted-foreground">{index + 1}</div>
-            {row.map((value, column) => (
-              <div key={column} className={`h-3 rounded-[3px] ${level[value] ?? level[0]}`} title={`Class ${index + 1}, ${days[column] ?? "Day"}`} />
-            ))}
-          </Fragment>
-        ))}
+        {grid.map((row, index) => {
+          const className = CLASS_NAMES[index] ?? `Row ${index + 1}`;
+          const label = className.startsWith("Class ")
+            ? className.slice(6)
+            : className;
+          return (
+            <Fragment key={className}>
+              <div className="self-center truncate text-[10px] text-muted-foreground">{label}</div>
+              {row.map((value, column) => (
+                <div key={column} className={`h-3 rounded-[3px] ${level[value] ?? level[0]}`} title={`${className}, ${days[column] ?? "Day"}`} />
+              ))}
+            </Fragment>
+          );
+        })}
       </div>
     </Panel>
   );

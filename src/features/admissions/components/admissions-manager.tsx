@@ -31,6 +31,7 @@ import {
   DEMO_BRANCHES,
   ENQUIRY_STATUSES,
   ENQUIRY_TYPES,
+  ENTRANCE_STATUSES,
   getTodayIsoDate,
 } from "@/features/admissions/schemas/admission.schema";
 import type { AdmissionPage } from "@/features/admissions/services/admissions.service";
@@ -39,9 +40,13 @@ import type {
   AdmissionEnquiry,
   EnquiryStatus,
   EnquiryType,
+  EntranceStatus,
 } from "@/features/admissions/types/admission.types";
 import { AdmissionFormDialog } from "./admission-form-dialog";
-import { AdmissionStatusBadge } from "./admission-status-badge";
+import {
+  AdmissionStatusBadge,
+  EntranceStatusBadge,
+} from "./admission-status-badge";
 
 const filterSelectCls =
   "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-40";
@@ -87,6 +92,11 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
   const currentStatus =
     rawStatus && ENQUIRY_STATUSES.includes(rawStatus as EnquiryStatus)
       ? rawStatus
+      : "all";
+  const rawEntrance = params.get("entrance");
+  const currentEntrance =
+    rawEntrance && ENTRANCE_STATUSES.includes(rawEntrance as EntranceStatus)
+      ? rawEntrance
       : "all";
 
   const [q, setQ] = useState(currentQ);
@@ -145,6 +155,7 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
       type: null,
       class: null,
       status: null,
+      entrance: null,
       page: null,
     });
   }
@@ -154,7 +165,8 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
     currentBranch !== "all" ||
     currentType !== "all" ||
     currentClass !== "all" ||
-    currentStatus !== "all";
+    currentStatus !== "all" ||
+    currentEntrance !== "all";
 
   const totalPages = Math.max(1, data.totalPages);
   const currentPage = Math.min(Math.max(1, data.page), totalPages);
@@ -207,6 +219,14 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
                 className="rounded-md px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
               >
                 {currentStatus}
+              </Badge>
+            ) : null}
+            {currentEntrance !== "all" ? (
+              <Badge
+                variant="outline"
+                className="rounded-md px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+              >
+                Entrance: {currentEntrance}
               </Badge>
             ) : null}
           </div>
@@ -303,6 +323,20 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
               ))}
             </select>
 
+            <select
+              value={currentEntrance}
+              onChange={(e) => updateParams({ entrance: e.target.value, page: null })}
+              aria-label="Filter by entrance status"
+              className={filterSelectCls}
+            >
+              <option value="all">All entrance</option>
+              {ENTRANCE_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+
             {hasFilters ? (
               <Button
                 type="button"
@@ -328,6 +362,7 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
                   "Type",
                   "Target Class",
                   "Status",
+                  "Entrance",
                   "Reminder",
                   "Parent",
                   "Phone",
@@ -346,7 +381,7 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
             <tbody className="divide-y divide-border">
               {data.items.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="px-4 py-8 text-center">
+                  <td colSpan={13} className="px-4 py-8 text-center">
                     <div className="mx-auto flex max-w-xs flex-col items-center gap-2.5">
                       <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/60 text-muted-foreground">
                         {hasFilters ? (
@@ -425,6 +460,9 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5">
                         <AdmissionStatusBadge status={item.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        <EntranceStatusBadge status={item.entranceStatus} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5">
                         {latestReminder ? (

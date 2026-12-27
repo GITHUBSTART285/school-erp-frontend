@@ -1,13 +1,22 @@
 import Link from "next/link";
 
 import { StaffAttendanceCard } from "@/features/dashboard/components/staff-attendance-card";
+import { CLASS_NAMES } from "@/features/students/schemas/student.schema";
 import type { DashboardSummary } from "@/features/dashboard/types/dashboard.types";
 
 const card = "min-w-0 rounded-xl border bg-card p-4 shadow-sm";
 
 // TODO: backend judne par yeh demo values API se aayengi
 const DEMO_LATE = 24;
-const DEMO_CLASSES = [96, 93, 95, 92, 97, 94, 91, 95, 94, null, null, null];
+const DEMO_CLASSES: (number | null)[] = [
+  94, 95, 93, 96, 93, 95, 92, 97, 94, 91, 95, 94, null, null, null,
+];
+
+function getShortClassLabel(className: string): string {
+  if (className === "Nursery") return "N";
+  if (className.startsWith("Class ")) return className.slice(6);
+  return className;
+}
 
 function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
@@ -42,21 +51,28 @@ export function AttendanceRow({
 
         <p className="mt-4 text-xs text-muted-foreground">Class-wise present % (Demo)</p>
         <ul className="mt-2 flex h-32 items-end gap-1">
-          {DEMO_CLASSES.map((percent, index) => (
-            <li
-              key={index}
-              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-              title={`Class ${index + 1}: ${percent === null ? "unmarked" : `${percent}%`}`}
-            >
-              <span
-                className={`w-full rounded-t ${percent === null ? "bg-slate-200 dark:bg-slate-700" : "bg-emerald-600"}`}
-                style={{ height: `${percent ?? 8}%` }}
-                aria-hidden="true"
-              />
-              <span className="text-[10px] text-muted-foreground">{index + 1}</span>
-              <span className="sr-only">{percent === null ? "unmarked" : `${percent}%`}</span>
-            </li>
-          ))}
+          {CLASS_NAMES.map((className, index) => {
+            const percent = DEMO_CLASSES[index] ?? null;
+            return (
+              <li
+                key={className}
+                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+                title={`${className}: ${percent === null ? "unmarked" : `${percent}%`}`}
+              >
+                <span
+                  className={`w-full rounded-t ${percent === null ? "bg-slate-200 dark:bg-slate-700" : "bg-emerald-600"}`}
+                  style={{ height: `${percent ?? 8}%` }}
+                  aria-hidden="true"
+                />
+                <span className="text-[9px] leading-none text-muted-foreground">
+                  {getShortClassLabel(className)}
+                </span>
+                <span className="sr-only">
+                  {className}: {percent === null ? "unmarked" : `${percent}%`}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </article>
 
