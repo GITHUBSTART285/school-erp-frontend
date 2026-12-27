@@ -1,6 +1,7 @@
 
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 
+import { getAdmissionDashboardMetrics } from "@/features/admissions/services/admissions.service";
 import type {
   Activity,
   ApiResponse,
@@ -332,18 +333,34 @@ export async function getDashboardSummary(): Promise<
   ApiResponse<DashboardSummary>
 > {
   "use cache";
+  cacheTag("admissions");
   cacheLife("hours");
 
-  return ok(SUMMARY);
+  const { openEnquiries } = await getAdmissionDashboardMetrics();
+
+  return ok({
+    ...SUMMARY,
+    kpis: SUMMARY.kpis.map((kpi) =>
+      kpi.key === "enquiries"
+        ? { ...kpi, value: openEnquiries.toLocaleString("en-IN") }
+        : kpi,
+    ),
+  });
 }
 
 export async function getDashboardCharts(): Promise<
   ApiResponse<DashboardCharts>
 > {
   "use cache";
+  cacheTag("admissions");
   cacheLife("hours");
 
-  return ok(CHARTS);
+  const { funnel } = await getAdmissionDashboardMetrics();
+
+  return ok({
+    ...CHARTS,
+    admissionsFunnel: funnel,
+  });
 }
 
 export async function getRecentActivities(): Promise<

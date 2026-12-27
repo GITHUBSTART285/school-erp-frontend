@@ -201,32 +201,45 @@ export function AdmissionsFunnel({
 }: {
   data: DashboardCharts["admissionsFunnel"];
 }) {
+  const hasEnquiries = data.some((item) => item.count > 0);
+
   return (
     <Panel title="Admission conversion funnel" action="Current cycle">
-      <Chart>
-        <BarChart data={data} layout="vertical" margin={{ left: 12, right: 16 }}>
-          <CartesianGrid
-            strokeDasharray="3 3"
-            horizontal={false}
-            stroke={GRID}
-          />
-          <XAxis type="number" {...axis} />
-          <YAxis
-            type="category"
-            dataKey="stage"
-            width={100}
-            {...axis}
-          />
-          <Tooltip {...tooltipProps} />
-          <Bar
-            dataKey="count"
-            name="Admissions"
-            fill={PURPLE}
-            radius={[0, 6, 6, 0]}
-            isAnimationActive={false}
-          />
-        </BarChart>
-      </Chart>
+      {!hasEnquiries ? (
+        <div className="flex h-56 flex-col items-center justify-center gap-1 text-center">
+          <p className="text-sm font-medium text-foreground">
+            No enquiries yet
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Add an admission enquiry to see conversion funnel counts.
+          </p>
+        </div>
+      ) : (
+        <Chart>
+          <BarChart data={data} layout="vertical" margin={{ left: 12, right: 16 }}>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              horizontal={false}
+              stroke={GRID}
+            />
+            <XAxis type="number" allowDecimals={false} {...axis} />
+            <YAxis
+              type="category"
+              dataKey="stage"
+              width={118}
+              {...axis}
+            />
+            <Tooltip {...tooltipProps} />
+            <Bar
+              dataKey="count"
+              name="Enquiries"
+              fill={PURPLE}
+              radius={[0, 6, 6, 0]}
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </Chart>
+      )}
     </Panel>
   );
 }

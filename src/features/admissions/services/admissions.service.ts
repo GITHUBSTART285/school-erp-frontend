@@ -226,3 +226,61 @@ export async function markAdmissionConverted(
   };
   return { ok: true, enquiry: store[index] };
 }
+
+const STAGE_LEVEL: Record<EnquiryStatus, number> = {
+  New: 0,
+  Contacted: 1,
+  "Interaction scheduled": 1,
+  "Interaction done": 2,
+  Confirmed: 3,
+  "Not interested": 0,
+};
+
+export type AdmissionDashboardMetrics = {
+  openEnquiries: number;
+  funnel: { stage: string; count: number }[];
+};
+
+export async function getAdmissionDashboardMetrics(): Promise<AdmissionDashboardMetrics> {
+  ensureNormalized();
+
+  let openEnquiries = 0;
+  let total = 0;
+  let contacted = 0;
+  let interactionDone = 0;
+  let confirmed = 0;
+  let converted = 0;
+
+  for (const item of store) {
+    total += 1;
+    const status = resolveStatus(item.status);
+    const isConverted = Boolean(item.convertedStudentId);
+
+    if (!isConverted && status !== "Not interested") {
+      openEnquiries += 1;
+    }
+
+    let maxStage = STAGE_LEVEL[status];
+    for (const followUp of item.followUps ?? []) {
+      const level = STAGE_LEVEL[resolveStatus(followUp.status)];
+      if (level > maxStage) maxStage = level;
+    }
+    if (isConverted) maxStage = 4;
+
+    if (maxStage >= 1) contacted += 1;
+    if (maxStage >= 2) interactionDone += 1;
+    if (maxStage >= 3) confirmed += 1;
+    if (maxStage >= 4) converted += 1;
+  }
+
+  return {
+    openEnquiries,
+    funnel: [
+      { stage: "Total enquiries", count: total },
+      { stage: "Contacted", count: contacted },
+      { stage: "Interaction done", count: interactionDone },
+      { stage: "Confirmed", count: confirmed },
+      { stage: "Converted", count: converted },
+    ],
+  };
+}
