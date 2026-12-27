@@ -22,6 +22,7 @@ import {
 import { transferStudentBranchAction } from "@/app/(dashboard)/students/actions";
 import {
   DEMO_BRANCHES,
+  getTodayIsoDate,
   transferBranchSchema,
   type TransferBranchInput,
 } from "@/features/students/schemas/student.schema";
@@ -29,14 +30,6 @@ import type { Student, StudentBranch } from "@/features/students/types/student.t
 
 const selectCls =
   "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
-
-function getTodayIsoDate(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 export function TransferBranchDialog({
   open,

@@ -19,18 +19,11 @@ import {
 } from "@/components/ui/dialog";
 import { withdrawStudentAction } from "@/app/(dashboard)/students/actions";
 import {
+  getTodayIsoDate,
   withdrawStudentSchema,
   type WithdrawStudentInput,
 } from "@/features/students/schemas/student.schema";
 import type { Student } from "@/features/students/types/student.types";
-
-function getTodayIsoDate(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 export function WithdrawStudentDialog({
   open,

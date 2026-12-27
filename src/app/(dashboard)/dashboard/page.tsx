@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 
 import { TodayDate } from "@/components/molecules/today-date";
 
@@ -13,7 +13,6 @@ import {
 import { NeedsAttention, RecentActivity, UpcomingEvents } from "@/features/dashboard/components/info-panels";
 import { KpiCards } from "@/features/dashboard/components/kpi-cards";
 import { OverviewRow } from "@/features/dashboard/components/overview-row";
-import { StaffAttendanceCard } from "@/features/dashboard/components/staff-attendance-card";
 import {
   getAttentionItems,
   getDashboardCharts,

@@ -209,7 +209,7 @@ export const promoteStudentsSchema = z
 
 export type PromoteStudentsInput = z.infer<typeof promoteStudentsSchema>;
 
-function getTodayIsoDate(): string {
+export function getTodayIsoDate(): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
