@@ -18,6 +18,7 @@ import {
 import {
   saveStudentAction,
   searchGuardiansAction,
+  type ActionResult,
 } from "@/app/(dashboard)/students/actions";
 import type { GuardianOption } from "@/features/students/services/students.service";
 import {
@@ -37,17 +38,27 @@ function createEmptyGuardian() {
   return { id: crypto.randomUUID(), name: "", phone: "" };
 }
 
-function toDefaults(s: Student | null): StudentInput {
+function toDefaults(
+  s: Student | null,
+  initialValues?: Partial<StudentInput>,
+): StudentInput {
   if (!s) {
     return {
-      name: "",
-      branch: "" as StudentInput["branch"],
-      className: CLASS_NAMES[0],
-      section: "A",
-      gender: "Male",
-      category: "" as StudentInput["category"],
-      guardians: [createEmptyGuardian()],
-      status: "active",
+      name: initialValues?.name ?? "",
+      branch: initialValues?.branch ?? ("" as StudentInput["branch"]),
+      className: initialValues?.className ?? CLASS_NAMES[0],
+      section: initialValues?.section ?? "A",
+      gender: initialValues?.gender ?? "Male",
+      category: initialValues?.category ?? ("" as StudentInput["category"]),
+      guardians:
+        initialValues?.guardians && initialValues.guardians.length > 0
+          ? initialValues.guardians.map((g) => ({
+              id: g.id || crypto.randomUUID(),
+              name: g.name,
+              phone: g.phone,
+            }))
+          : [createEmptyGuardian()],
+      status: initialValues?.status ?? "active",
     };
   }
   return {
@@ -93,9 +104,17 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   student: Student | null;
+  initialValues?: Partial<StudentInput>;
+  onSubmitAction?: (values: StudentInput) => Promise<ActionResult>;
 }
 
-export function StudentFormDialog({ open, onOpenChange, student }: Props) {
+export function StudentFormDialog({
+  open,
+  onOpenChange,
+  student,
+  initialValues,
+  onSubmitAction,
+}: Props) {
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -113,7 +132,7 @@ export function StudentFormDialog({ open, onOpenChange, student }: Props) {
     formState: { errors },
   } = useForm<StudentInput>({
     resolver: zodResolver(studentSchema),
-    defaultValues: toDefaults(student),
+    defaultValues: toDefaults(student, initialValues),
   });
 
   const { fields, append, remove } = useFieldArray({
@@ -186,7 +205,9 @@ export function StudentFormDialog({ open, onOpenChange, student }: Props) {
     setServerError(null);
     startTransition(async () => {
       try {
-        const res = await saveStudentAction(student?.id ?? null, values);
+        const res = onSubmitAction
+          ? await onSubmitAction(values)
+          : await saveStudentAction(student?.id ?? null, values);
         if (res.ok) {
           onOpenChange(false);
           return;

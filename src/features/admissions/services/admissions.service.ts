@@ -151,9 +151,11 @@ export async function updateAdmission(
   store[index] = {
     ...current,
     ...input,
-    // Always preserve status and follow-up history on edit.
+    // Always preserve status, follow-up history, and conversion state on edit.
     status: resolveStatus(current.status),
     followUps: current.followUps ?? [],
+    convertedStudentId: current.convertedStudentId ?? null,
+    convertedAt: current.convertedAt ?? null,
   };
   return store[index];
 }
@@ -193,6 +195,34 @@ export async function addAdmissionFollowUp(
     status: input.status,
     // Store newest first; follow-ups cannot be edited or deleted.
     followUps: [followUp, ...(current.followUps ?? [])],
+  };
+  return { ok: true, enquiry: store[index] };
+}
+
+export type MarkConvertedResult =
+  | { ok: true; enquiry: AdmissionEnquiry }
+  | { ok: false; message: string };
+
+export async function markAdmissionConverted(
+  id: string,
+  studentId: string,
+): Promise<MarkConvertedResult> {
+  ensureNormalized();
+  const index = store.findIndex((item) => item.id === id);
+  if (index === -1) {
+    return { ok: false, message: "Enquiry not found." };
+  }
+  const current = store[index];
+  if (current.convertedStudentId) {
+    return {
+      ok: false,
+      message: "This enquiry has already been converted to a student.",
+    };
+  }
+  store[index] = {
+    ...current,
+    convertedStudentId: studentId,
+    convertedAt: new Date().toISOString(),
   };
   return { ok: true, enquiry: store[index] };
 }

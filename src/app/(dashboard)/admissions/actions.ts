@@ -9,8 +9,11 @@ import {
   addAdmissionFollowUp,
   createAdmission,
   getAdmissionById,
+  markAdmissionConverted,
   updateAdmission,
 } from "@/features/admissions/services/admissions.service";
+import { studentSchema } from "@/features/students/schemas/student.schema";
+import { createStudent } from "@/features/students/services/students.service";
 
 export type ActionResult =
   | { ok: true }
@@ -81,6 +84,60 @@ export async function addFollowUpAction(
     };
   }
 
+  updateTag("admissions");
+  return { ok: true };
+}
+
+export async function convertEnquiryAction(
+  enquiryId: string,
+  raw: unknown,
+): Promise<ActionResult> {
+  const parsed = studentSchema.safeParse(raw);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.map(String).join(".");
+      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
+    }
+    return {
+      ok: false,
+      message: "Please fix the highlighted fields.",
+      fieldErrors,
+    };
+  }
+
+  try {
+    const enquiry = await getAdmissionById(enquiryId);
+    if (!enquiry) {
+      return { ok: false, message: "Enquiry not found." };
+    }
+    if (enquiry.convertedStudentId) {
+      return {
+        ok: false,
+        message: "This enquiry has already been converted to a student.",
+      };
+    }
+    if ((enquiry.status ?? "New") !== "Confirmed") {
+      return {
+        ok: false,
+        message: "Only Confirmed enquiries can be converted to a student.",
+      };
+    }
+
+    // Reuse existing student creation logic so admissionNo and rollNumber match Students.
+    const student = await createStudent(parsed.data);
+    const marked = await markAdmissionConverted(enquiryId, student.id);
+    if (!marked.ok) {
+      return { ok: false, message: marked.message };
+    }
+  } catch {
+    return {
+      ok: false,
+      message: "Could not convert enquiry to student. Please try again.",
+    };
+  }
+
+  updateTag("students");
   updateTag("admissions");
   return { ok: true };
 }

@@ -32,4 +32,6 @@ export type AdmissionEnquiry = AdmissionInput & {
   createdAt: string;
   status?: EnquiryStatus;
   followUps?: AdmissionFollowUp[];
+  convertedStudentId?: string | null;
+  convertedAt?: string | null;
 };

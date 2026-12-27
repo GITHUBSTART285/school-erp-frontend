@@ -4,7 +4,15 @@ import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, CalendarClock, History, Pencil, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  CheckCircle2,
+  History,
+  Pencil,
+  Plus,
+  UserPlus,
+} from "lucide-react";
 
 import { Badge } from "@/components/atoms/badge";
 import {
@@ -28,7 +36,12 @@ import { Label } from "@/components/atoms/label";
 import { Separator } from "@/components/atoms/separator";
 import { Textarea } from "@/components/atoms/textarea";
 import { cn } from "@/lib/utils";
-import { addFollowUpAction } from "@/app/(dashboard)/admissions/actions";
+import {
+  addFollowUpAction,
+  convertEnquiryAction,
+} from "@/app/(dashboard)/admissions/actions";
+import { StudentFormDialog } from "@/features/students/components/student-form-dialog";
+import type { StudentInput } from "@/features/students/types/student.types";
 import {
   ENQUIRY_STATUSES,
   followUpSchema,
@@ -73,13 +86,32 @@ function DetailItem({ label, value }: { label: string; value: string }) {
 
 export function AdmissionDetail({ enquiry }: { enquiry: AdmissionEnquiry }) {
   const [editOpen, setEditOpen] = useState(false);
+  const [convertDefaults, setConvertDefaults] =
+    useState<Partial<StudentInput> | null>(null);
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const submittingRef = useRef(false);
 
   const currentStatus: EnquiryStatus = enquiry.status ?? "New";
   const followUps = enquiry.followUps ?? [];
+  const isConverted = Boolean(enquiry.convertedStudentId);
+  const canConvert = currentStatus === "Confirmed" && !isConverted;
   const minDate = getTodayIsoDate();
+
+  function openConvert() {
+    setConvertDefaults({
+      branch: enquiry.branch,
+      className: enquiry.targetClass,
+      name: enquiry.childName,
+      guardians: [
+        {
+          id: crypto.randomUUID(),
+          name: enquiry.parentName,
+          phone: enquiry.phone,
+        },
+      ],
+    });
+  }
 
   const {
     control,
@@ -197,16 +229,36 @@ export function AdmissionDetail({ enquiry }: { enquiry: AdmissionEnquiry }) {
             </CardDescription>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setEditOpen(true)}
-            className="self-start sm:self-auto"
-          >
-            <Pencil aria-hidden="true" />
-            Edit enquiry
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {isConverted && enquiry.convertedStudentId ? (
+              <>
+                <Badge className="gap-1 bg-success/10 font-semibold text-success">
+                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                  Converted
+                </Badge>
+                <Link
+                  href={`/students/${encodeURIComponent(enquiry.convertedStudentId)}`}
+                  className={cn(buttonVariants({ variant: "default", size: "sm" }))}
+                >
+                  View student profile
+                </Link>
+              </>
+            ) : canConvert ? (
+              <Button type="button" size="sm" onClick={openConvert}>
+                <UserPlus aria-hidden="true" />
+                Convert to admission
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEditOpen(true)}
+            >
+              <Pencil aria-hidden="true" />
+              Edit enquiry
+            </Button>
+          </div>
         </CardHeader>
 
         <Separator />
@@ -430,6 +482,19 @@ export function AdmissionDetail({ enquiry }: { enquiry: AdmissionEnquiry }) {
           open={editOpen}
           onOpenChange={setEditOpen}
           enquiry={enquiry}
+        />
+      ) : null}
+
+      {convertDefaults ? (
+        <StudentFormDialog
+          key={`convert-${enquiry.id}`}
+          open
+          onOpenChange={(open) => {
+            if (!open) setConvertDefaults(null);
+          }}
+          student={null}
+          initialValues={convertDefaults}
+          onSubmitAction={(values) => convertEnquiryAction(enquiry.id, values)}
         />
       ) : null}
     </div>
