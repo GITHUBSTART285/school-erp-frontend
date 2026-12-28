@@ -1,4 +1,4 @@
-﻿const rupees = (value: number) => `₹${value.toLocaleString("en-IN")}`;
+﻿import { formatRupees } from "@/lib/format";
 
 interface AmountProps {
   label: string;
@@ -10,7 +10,7 @@ export function Amount({ label, value, tone }: AmountProps) {
   return (
     <div className={`rounded-lg p-3 ${tone}`}>
       <p className="text-xs font-semibold uppercase">{label}</p>
-      <p className="text-lg font-bold">{rupees(value)}</p>
+      <p className="text-lg font-bold">{formatRupees(value)}</p>
     </div>
   );
 }

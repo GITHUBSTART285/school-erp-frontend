@@ -1,4 +1,5 @@
 ﻿import Link from "next/link";
+import { formatRupees } from "@/lib/format";
 import { Amount } from "@/components/molecules/dashboard/amount";
 import {
   BarChart3,
@@ -37,7 +38,7 @@ const links = [
 
 const card = "min-w-0 rounded-xl border bg-card p-4 shadow-sm";
 
-const rupees = (value: number) => `₹${value.toLocaleString("en-IN")}`;
+
 
 export function OverviewRow({
   fees,
@@ -53,7 +54,7 @@ export function OverviewRow({
       <article className={card}>
         <h2 className="text-sm font-semibold">Fee Collection Overview</h2>
         <p className="mt-3 text-3xl font-bold text-emerald-700 dark:text-emerald-400">
-          {rupees(fees.collected)}
+          {formatRupees(fees.collected)}
         </p>
         <p className="text-xs text-muted-foreground">{fees.percent}% collected</p>
 
