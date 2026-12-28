@@ -16,10 +16,8 @@ import {
 } from "@/services/admissions/admissions.service";
 import { studentSchema } from "@/schemas/students/student.schema";
 import { createStudent } from "@/services/students/students.service";
+import type { ActionResult } from "@/types/action-result";
 
-export type ActionResult =
-  | { ok: true }
-  | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
 // TODO (auth step): add role check before production.
 
