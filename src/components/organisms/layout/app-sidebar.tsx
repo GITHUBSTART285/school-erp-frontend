@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,7 +14,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
-} from "@/components/ui/sidebar";
+} from "@/components/organisms/layout/sidebar";
 import { navItems } from "@/constants/nav";
 
 const iconColors: Record<string, string> = {
@@ -94,7 +94,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="group-data-[collapsible=icon]:hidden">
-        <div className="rounded-lg border border-sidebar-border bg-sidebar-accent p-3 text-xs text-sidebar-accent-foreground">
+        <div className="rounded-lg border border-sidebar-border bg-sidebar-surface p-3 text-xs text-sidebar-foreground">
           Academic year
           <div className="text-sm font-semibold text-sidebar-foreground">
             2026-27 · Term 2

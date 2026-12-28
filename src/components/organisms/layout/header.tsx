@@ -1,11 +1,12 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "@teispace/next-themes";
-import { Bell, Search, Sun, Moon } from "lucide-react";
+import { Bell, Sun, Moon } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/organisms/layout/sidebar";
+import { GlobalSearch } from "@/components/organisms/search/global-search";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +14,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/molecules/dropdown-menu";
 
 const control =
   "h-9 rounded-lg border bg-card px-3 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -21,33 +22,31 @@ const control =
 const iconButton =
   "relative flex size-9 items-center justify-center rounded-lg border bg-card text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
+const subscribeClock = (onStoreChange: () => void) => {
+  const timer = setInterval(onStoreChange, 1000);
+  return () => clearInterval(timer);
+};
+const getClockSnapshot = () => Math.floor(Date.now() / 1000);
+const getClockServerSnapshot = () => null;
+
 export function Header() {
   const { theme, setTheme } = useTheme();
-  const [now, setNow] = useState<Date | null>(null);
-
-  useEffect(() => {
-    setNow(new Date());
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const timestamp = useSyncExternalStore(
+    subscribeClock,
+    getClockSnapshot,
+    getClockServerSnapshot,
+  );
+  const now = timestamp !== null ? new Date(timestamp * 1000) : null;
 
   const isDark = now !== null && theme === "dark";
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-control-gap border-b bg-background px-page-x md:px-7">
+    <header className="flex h-16 shrink-0 items-center gap-control-gap border-b bg-card px-page-x">
       <SidebarTrigger className="-ml-1" />
 
-      <label className="relative hidden min-w-0 max-w-xl flex-1 md:block">
-        <span className="sr-only">Search</span>
-        <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-        <input
-          type="search"
-          placeholder="Search anywhere: menus, students, admission no, mobile..."
-          className="h-9 w-full rounded-lg border bg-card pl-9 pr-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        />
-      </label>
+      <GlobalSearch className="hidden md:block" />
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-element">
         <select aria-label="Branch" defaultValue="all" className={`hidden lg:block ${control}`}>
           <option value="all">All Branches</option>
           <option value="main">Main Branch (Demo)</option>

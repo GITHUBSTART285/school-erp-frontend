@@ -2,25 +2,24 @@
 
 import { TodayDate } from "@/components/molecules/today-date";
 
-import { AttendanceRow } from "@/features/dashboard/components/attendance-row";
+import { AttendanceRow } from "@/components/organisms/dashboard/attendance-row";
 import {
   AdmissionsFunnel,
   BranchComparison,
   ExamPerformance,
   FinanceCashflow,
   TrendCharts,
-} from "@/features/dashboard/components/charts-lazy";
-import { NeedsAttention, RecentActivity, UpcomingEvents } from "@/features/dashboard/components/info-panels";
-import { KpiCards } from "@/features/dashboard/components/kpi-cards";
-import { OverviewRow } from "@/features/dashboard/components/overview-row";
-
+} from "@/components/organisms/dashboard/charts-lazy";
+import { NeedsAttention, RecentActivity, UpcomingEvents } from "@/components/organisms/dashboard/info-panels";
+import { KpiCards } from "@/components/organisms/dashboard/kpi-cards";
+import { OverviewRow } from "@/components/organisms/dashboard/overview-row";
 import {
   getAttentionItems,
   getDashboardCharts,
   getDashboardSummary,
   getRecentActivities,
   getUpcomingEvents,
-} from "@/features/dashboard/services/dashboard.service";
+} from "@/services/dashboard/dashboard.service";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -44,12 +43,12 @@ export default async function DashboardPage() {
           </h1>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            <TodayDate /> · School performance and operations overview
+            <TodayDate /> Â· School performance and operations overview
           </p>
         </div>
 
         <span className="rounded-lg border bg-card px-3 py-2 text-xs font-medium text-muted-foreground">
-          Demo data · Backend integration pending
+          Demo data Â· Backend integration pending
         </span>
       </section>
 
@@ -69,6 +68,7 @@ export default async function DashboardPage() {
         <RecentActivity items={activities.data} />
       </section>
 
+      
       <section aria-label="Attendance and fee collection trends" className="space-y-3">
         <h2 className="text-base font-semibold">Performance trends</h2>
         <TrendCharts data={charts.data} />
