@@ -1,5 +1,19 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Technology Stack
+
+| Technology | Version | Purpose | Status |
+| --- | --- | --- | --- |
+| **Next.js** | `16.4.6` | Frontend framework and App Router | Actively used |
+| **React** | `19.3.0` | UI library | Actively used |
+| **TypeScript** | `^5` | Programming language and type safety | Actively used |
+| **Tailwind CSS** | `4.3.3` | Styling (`@tailwindcss/turbopack`) | Actively used |
+| **shadcn/ui with Base UI** | `shadcn ^4.23.1`, `@base-ui/react ^1.9.0` | UI component system | Actively used |
+| **React Hook Form** | `^7.92.0` | Form state management (`@hookform/resolvers ^7.0.10`) | Actively used |
+| **Zod** | `^4.6.7` | Schema validation (client and Server Actions) | Actively used |
+| **Axios** | `^1.21.1` | HTTP client and API communication | Installed / scaffolded in `src/services/api/client/` and `src/services/students/student-api.service.ts` for future Spring Boot backend integration; not yet called by active routes |
+| **Redux Toolkit** | `^2.16.0` | State management (`react-redux ^9.3.1`) | Installed only — no `src/store/` directory or active imports verified |
+
 ## Getting Started
 
 First, run the development server:
