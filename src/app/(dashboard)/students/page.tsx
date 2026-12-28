@@ -1,11 +1,11 @@
-﻿import { Suspense } from "react";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
-import { StudentsManager } from "@/features/students/components/students-manager";
-import { DEMO_BRANCHES } from "@/features/students/schemas/student.schema";
-import { getStudents } from "@/features/students/services/students.queries";
-import type { StudentBranch } from "@/features/students/types/student.types";
+import { StudentsManager } from "@/components/organisms/students/students-manager";
+import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
+import { getStudents } from "@/services/students/students.queries";
+import type { StudentBranch } from "@/types/students/student.types";
 
 export const metadata: Metadata = {
   title: "Students",

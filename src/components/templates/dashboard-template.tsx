@@ -5,7 +5,7 @@ import { Header } from "@/components/organisms/layout/header";
 import {
   SidebarInset,
   SidebarProvider,
-} from "@/components/ui/sidebar";
+} from "@/components/organisms/layout/sidebar";
 
 type DashboardTemplateProps = {
   children: ReactNode;

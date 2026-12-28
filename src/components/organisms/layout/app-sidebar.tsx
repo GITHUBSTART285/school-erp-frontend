@@ -14,7 +14,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
-} from "@/components/ui/sidebar";
+} from "@/components/organisms/layout/sidebar";
 import { navItems } from "@/constants/nav";
 
 const iconColors: Record<string, string> = {

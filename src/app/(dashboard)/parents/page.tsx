@@ -6,7 +6,7 @@ import { Users } from "lucide-react";
 import { Badge } from "@/components/atoms/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
-import { getParentsList } from "@/features/students/services/students.queries";
+import { getParentsList } from "@/services/students/students.queries";
 
 export const metadata: Metadata = {
   title: "Parents",

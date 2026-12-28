@@ -5,8 +5,8 @@ import { useTheme } from "@teispace/next-themes";
 import { Bell, Sun, Moon } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar";
-import { SidebarTrigger } from "@/components/ui/sidebar";
-import { GlobalSearch } from "@/features/search/components/global-search";
+import { SidebarTrigger } from "@/components/organisms/layout/sidebar";
+import { GlobalSearch } from "@/components/organisms/search/global-search";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +14,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/molecules/dropdown-menu";
 
 const control =
   "h-9 rounded-lg border bg-card px-3 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";

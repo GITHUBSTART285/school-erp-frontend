@@ -1,7 +1,7 @@
 
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/atoms/tooltip";
 import { uiConfig } from "@/config/ui.config";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/theme-provider";

@@ -5,7 +5,7 @@ import {
   admissionSchema,
   entranceStatusSchema,
   followUpSchema,
-} from "@/features/admissions/schemas/admission.schema";
+} from "@/schemas/admissions/admission.schema";
 import {
   addAdmissionFollowUp,
   createAdmission,
@@ -13,9 +13,9 @@ import {
   markAdmissionConverted,
   updateAdmission,
   updateAdmissionEntranceStatus,
-} from "@/features/admissions/services/admissions.service";
-import { studentSchema } from "@/features/students/schemas/student.schema";
-import { createStudent } from "@/features/students/services/students.service";
+} from "@/services/admissions/admissions.service";
+import { studentSchema } from "@/schemas/students/student.schema";
+import { createStudent } from "@/services/students/students.service";
 
 export type ActionResult =
   | { ok: true }

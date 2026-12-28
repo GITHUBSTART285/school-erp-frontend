@@ -1,6 +1,6 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { AuthTemplate } from "@/components/templates/auth-template";
-import { LoginForm } from "@/features/auth/components/login-form";
+import { LoginForm } from "@/components/organisms/auth/login-form";
 
 export const metadata: Metadata = {
   title: "Login",

@@ -5,8 +5,8 @@ import { notFound } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/atoms/card";
 import { Separator } from "@/components/atoms/separator";
 import { Skeleton } from "@/components/atoms/skeleton";
-import { StudentProfile } from "@/features/students/components/student-profile";
-import { getStudentById } from "@/features/students/services/students.queries";
+import { StudentProfile } from "@/components/organisms/students/student-profile";
+import { getStudentById } from "@/services/students/students.queries";
 
 export const metadata: Metadata = {
   title: "Student Profile",

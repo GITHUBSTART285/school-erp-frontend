@@ -8,7 +8,7 @@ import {
   studentSchema,
   transferBranchSchema,
   withdrawStudentSchema,
-} from "@/features/students/schemas/student.schema";
+} from "@/schemas/students/student.schema";
 import {
   addStudentDocument,
   createStudent,
@@ -22,8 +22,8 @@ import {
   updateStudent,
   withdrawStudent,
   type GuardianOption,
-} from "@/features/students/services/students.service";
-import type { Student, StudentBranch } from "@/features/students/types/student.types";
+} from "@/services/students/students.service";
+import type { Student, StudentBranch } from "@/types/students/student.types";
 
 export type ActionResult =
   | { ok: true }

@@ -3,21 +3,21 @@ import type { Metadata } from "next";
 
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
-import { AdmissionsManager } from "@/features/admissions/components/admissions-manager";
+import { AdmissionsManager } from "@/components/organisms/admissions/admissions-manager";
 import {
   CLASS_NAMES,
   DEMO_BRANCHES,
   ENQUIRY_STATUSES,
   ENQUIRY_TYPES,
   ENTRANCE_STATUSES,
-} from "@/features/admissions/schemas/admission.schema";
-import { getAdmissions } from "@/features/admissions/services/admissions.queries";
+} from "@/schemas/admissions/admission.schema";
+import { getAdmissions } from "@/services/admissions/admissions.queries";
 import type {
   AdmissionBranch,
   EnquiryStatus,
   EnquiryType,
   EntranceStatus,
-} from "@/features/admissions/types/admission.types";
+} from "@/types/admissions/admission.types";
 
 export const metadata: Metadata = {
   title: "Admissions",

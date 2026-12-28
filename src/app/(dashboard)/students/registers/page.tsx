@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
-import { StudentRegisters } from "@/features/students/components/student-registers";
-import { DEMO_BRANCHES } from "@/features/students/schemas/student.schema";
-import { getStudentRegisters } from "@/features/students/services/students.queries";
-import type { StudentRegisterRow } from "@/features/students/services/students.service";
-import type { StudentBranch } from "@/features/students/types/student.types";
+import { StudentRegisters } from "@/components/organisms/students/student-registers";
+import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
+import { getStudentRegisters } from "@/services/students/students.queries";
+import type { StudentRegisterRow } from "@/services/students/students.service";
+import type { StudentBranch } from "@/types/students/student.types";
 
 export const metadata: Metadata = {
   title: "Student Registers",
