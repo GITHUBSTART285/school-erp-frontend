@@ -1,5 +1,6 @@
-﻿
 import type { Metadata } from "next";
+
+import { ForgotPasswordForm } from "@/components/organisms/auth/forgot-password-form";
 import { AuthTemplate } from "@/components/templates/auth-template";
 
 export const metadata: Metadata = {
@@ -17,6 +18,8 @@ export default function ForgotPasswordPage() {
           Enter your email to reset your password.
         </p>
       </div>
+
+      <ForgotPasswordForm />
     </AuthTemplate>
   );
 }

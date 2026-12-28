@@ -14,7 +14,7 @@ export default function LoginPage() {
           SM Raizada Global School
         </h1>
         <p className="text-sm text-muted-foreground">
-          Sign in to the Admin Panel
+          Sign in to your School ERP account
         </p>
       </div>
 

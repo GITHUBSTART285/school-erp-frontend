@@ -1,0 +1,53 @@
+import { z } from "zod";
+import { userRolesSchema } from "@/schemas/rbac/rbac.schema";
+
+export const registerUserSchema = z
+  .object({
+    fullName: z
+      .string()
+      .trim()
+      .min(2, "Full name must be at least 2 characters.")
+      .max(80, "Full name must be 80 characters or fewer."),
+
+    email: z
+      .string()
+      .trim()
+      .min(1, "Email address is required.")
+      .pipe(z.email("Enter a valid email address.")),
+
+    mobileNumber: z
+      .string()
+      .trim()
+      .regex(
+        /^[6-9]\d{9}$/,
+        "Enter a valid 10-digit Indian mobile number starting with 6-9.",
+      ),
+
+    loginId: z
+      .string()
+      .trim()
+      .min(1, "Login ID is required.")
+      .max(60, "Login ID must be 60 characters or fewer."),
+
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .max(128, "Password must be 128 characters or fewer."),
+
+    confirmPassword: z.string().min(1, "Confirm your password."),
+
+    roles: userRolesSchema,
+
+    branchId: z.string().trim().min(1, "Select a school branch."),
+  })
+  .superRefine((data, ctx) => {
+    if (data.password !== data.confirmPassword) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Passwords do not match.",
+      });
+    }
+  });
+
+export type RegisterUserInput = z.infer<typeof registerUserSchema>;

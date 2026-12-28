@@ -1,8 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { useTheme } from "@teispace/next-themes";
-import { Bell, Sun, Moon } from "lucide-react";
+import { Bell, Sun, Moon, User } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar";
 import { SidebarTrigger } from "@/components/organisms/layout/sidebar";
@@ -10,11 +11,22 @@ import { GlobalSearch } from "@/components/organisms/search/global-search";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/molecules/dropdown-menu";
+import { logoutAction } from "@/app/(auth)/actions";
+import { ROLES } from "@/constants/rbac";
+import { useCurrentUser } from "@/hooks/use-permission";
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 const control =
   "h-9 rounded-lg border bg-card px-3 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -30,7 +42,15 @@ const getClockSnapshot = () => Math.floor(Date.now() / 1000);
 const getClockServerSnapshot = () => null;
 
 export function Header() {
+  const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const user = useCurrentUser();
+
+  async function handleLogout() {
+    await logoutAction();
+    router.replace("/login");
+    router.refresh();
+  }
   const timestamp = useSyncExternalStore(
     subscribeClock,
     getClockSnapshot,
@@ -39,6 +59,9 @@ export function Header() {
   const now = timestamp !== null ? new Date(timestamp * 1000) : null;
 
   const isDark = now !== null && theme === "dark";
+  const displayName = user?.name.trim() || "Not signed in";
+  const primaryRoleId = user?.roles[0];
+  const primaryRoleLabel = primaryRoleId ? ROLES[primaryRoleId]?.label : undefined;
 
   return (
     <header className="flex h-16 shrink-0 items-center gap-control-gap border-b bg-card px-page-x">
@@ -89,18 +112,52 @@ export function Header() {
             aria-label="Profile menu"
           >
             <Avatar className="size-9">
-              <AvatarFallback className="bg-navy-800 text-white">SA</AvatarFallback>
+              <AvatarFallback
+                className={
+                  user
+                    ? "bg-navy-800 text-white"
+                    : "bg-muted text-muted-foreground"
+                }
+              >
+                {user ? (
+                  getInitials(user.name)
+                ) : (
+                  <User className="size-4" aria-hidden="true" />
+                )}
+              </AvatarFallback>
             </Avatar>
-            <span className="hidden text-sm font-semibold md:inline">Super Admin</span>
+            <span className="hidden text-left leading-tight md:inline">
+              <span className="block text-sm font-semibold">{displayName}</span>
+              {primaryRoleLabel ? (
+                <span className="block text-[11px] font-normal text-muted-foreground">
+                  {primaryRoleLabel}
+                </span>
+              ) : null}
+            </span>
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuLabel>Super Admin</DropdownMenuLabel>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="space-y-0.5">
+                <span className="block">{displayName}</span>
+                {primaryRoleLabel ? (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {primaryRoleLabel}
+                  </span>
+                ) : null}
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem>Profile</DropdownMenuItem>
             <DropdownMenuItem>Change password</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Logout</DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => {
+                void handleLogout();
+              }}
+            >
+              Logout
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

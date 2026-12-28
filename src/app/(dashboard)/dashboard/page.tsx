@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 
 import { TodayDate } from "@/components/molecules/today-date";
 
@@ -13,6 +13,7 @@ import {
 import { NeedsAttention, RecentActivity, UpcomingEvents } from "@/components/organisms/dashboard/info-panels";
 import { KpiCards } from "@/components/organisms/dashboard/kpi-cards";
 import { OverviewRow } from "@/components/organisms/dashboard/overview-row";
+import { SuperAdminSection } from "@/components/organisms/dashboard/super-admin-section";
 import {
   getAttentionItems,
   getDashboardCharts,
@@ -51,6 +52,8 @@ export default async function DashboardPage() {
           Demo data Â· Backend integration pending
         </span>
       </section>
+
+      <SuperAdminSection summary={summary.data} />
 
       <section aria-label="School summary metrics">
         <KpiCards items={summary.data.kpis} />
