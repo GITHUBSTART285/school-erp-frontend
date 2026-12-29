@@ -19,8 +19,9 @@ import {
 import {
   saveStudentAction,
   searchGuardiansAction,
-  type ActionResult,
 } from "@/app/(dashboard)/students/actions";
+
+import type { ActionResult } from "@/types/action-result";
 import type { GuardianOption } from "@/services/students/students.service";
 import {
   CLASS_NAMES,

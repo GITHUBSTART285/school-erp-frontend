@@ -1,0 +1,561 @@
+"use client";
+
+import { useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useForm, useWatch, type FieldPath } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  UserPlus,
+} from "lucide-react";
+
+import { Badge } from "@/components/atoms/badge";
+import { Button, buttonVariants } from "@/components/atoms/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/atoms/card";
+import { Input } from "@/components/atoms/input";
+import { Label } from "@/components/atoms/label";
+import { Separator } from "@/components/atoms/separator";
+import { FormField } from "@/components/molecules/form-field";
+import { PasswordStrength } from "@/components/molecules/password-strength";
+import { cn } from "@/lib/utils";
+import { ROLES, ROLE_IDS } from "@/constants/rbac";
+import {
+  getAssignableRoles,
+  getAssignableRolesForBranch,
+} from "@/lib/rbac";
+import { registerUserAction } from "@/app/(dashboard)/settings/users/register/actions";
+import {
+  registerUserSchema,
+  type RegisterUserInput,
+} from "@/schemas/users/register-user.schema";
+import type {
+  AuthUser,
+  BranchRef,
+  RoleId,
+} from "@/types/rbac/rbac.types";
+
+const selectCls =
+  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 disabled:cursor-not-allowed disabled:opacity-50";
+
+type RegisterUserFormProps =
+  | {
+      currentUser: AuthUser;
+      registerableBranches: readonly BranchRef[];
+      previewMode?: false;
+    }
+  | {
+      currentUser?: null;
+      registerableBranches: readonly BranchRef[];
+      previewMode: true;
+    };
+
+export function RegisterUserForm({
+  currentUser = null,
+  registerableBranches,
+  previewMode = false,
+}: RegisterUserFormProps) {
+  const [pending, startTransition] = useTransition();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+
+  const isPreview = previewMode === true;
+  const branchesUnavailable = registerableBranches.length === 0;
+  const formDisabled = pending || branchesUnavailable || isPreview;
+  const singleBranch =
+    registerableBranches.length === 1 ? registerableBranches[0] : null;
+
+  const {
+    control,
+    register,
+    handleSubmit,
+    setValue,
+    setError,
+    reset,
+    formState: { errors },
+  } = useForm<RegisterUserInput>({
+    resolver: zodResolver(registerUserSchema),
+    defaultValues: {
+      fullName: "",
+      email: "",
+      mobileNumber: "",
+      loginId: "",
+      password: "",
+      confirmPassword: "",
+      roles: [],
+      branchId: singleBranch?.id ?? "",
+    },
+  });
+
+  const watchedBranchId = useWatch({ control, name: "branchId" });
+  const watchedRoles = useWatch({ control, name: "roles" });
+  const watchedPassword = useWatch({ control, name: "password" }) ?? "";
+  const selectedRoles = useMemo<RoleId[]>(
+    () => (Array.isArray(watchedRoles) ? watchedRoles : []),
+    [watchedRoles],
+  );
+  const selectedRole: RoleId | null = selectedRoles[0] ?? null;
+
+  const assignableRoleIds = useMemo<RoleId[]>(() => {
+    if (isPreview) {
+      return [...ROLE_IDS];
+    }
+    if (watchedBranchId && registerableBranches.length > 0) {
+      return getAssignableRolesForBranch(
+        currentUser,
+        watchedBranchId,
+        registerableBranches,
+      );
+    }
+    return getAssignableRoles(currentUser);
+  }, [currentUser, isPreview, registerableBranches, watchedBranchId]);
+
+  const branchField = register("branchId");
+
+  function selectRole(roleId: RoleId) {
+    if (isPreview || !assignableRoleIds.includes(roleId)) return;
+    setValue("roles", [roleId], { shouldValidate: true });
+  }
+
+  function handleBranchChange(nextBranchId: string) {
+    const allowedForNext = nextBranchId
+      ? new Set(
+          getAssignableRolesForBranch(
+            currentUser,
+            nextBranchId,
+            registerableBranches,
+          ),
+        )
+      : new Set(getAssignableRoles(currentUser));
+    const prunedRoles = selectedRoles.filter((roleId) =>
+      allowedForNext.has(roleId),
+    );
+    if (prunedRoles.length !== selectedRoles.length) {
+      setValue("roles", prunedRoles, { shouldValidate: true });
+    }
+  }
+
+  function submitValues(values: RegisterUserInput) {
+    if (submittingRef.current || branchesUnavailable || isPreview) return;
+    submittingRef.current = true;
+    setServerError(null);
+    setSuccessMessage(null);
+
+    startTransition(async () => {
+      try {
+        const res = await registerUserAction(values);
+        if (res.ok) {
+          setSuccessMessage(
+            res.loginId
+              ? `User registered successfully (Login ID: ${res.loginId}).`
+              : "User registered successfully.",
+          );
+          reset({
+            fullName: "",
+            email: "",
+            mobileNumber: "",
+            loginId: "",
+            password: "",
+            confirmPassword: "",
+            roles: [],
+            branchId: singleBranch?.id ?? "",
+          });
+          return;
+        }
+        if (res.fieldErrors) {
+          let focused = false;
+          for (const [key, message] of Object.entries(res.fieldErrors)) {
+            setError(
+              key as FieldPath<RegisterUserInput>,
+              { message },
+              focused ? undefined : { shouldFocus: true },
+            );
+            focused = true;
+          }
+        }
+        setServerError(res.message);
+      } catch {
+        setServerError("Could not register user. Please try again.");
+      } finally {
+        submittingRef.current = false;
+      }
+    });
+  }
+
+  const rolesError = errors.roles?.root?.message ?? errors.roles?.message;
+
+  return (
+    <Card className="gap-0 py-0">
+      <CardHeader className="flex flex-col gap-1 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle className="text-base font-semibold">
+            Register User Account
+          </CardTitle>
+          <Badge variant="outline" className="text-[11px] font-medium">
+            {process.env.NODE_ENV === "development"
+              ? "Development data"
+              : "Backend pending"}
+          </Badge>
+          {isPreview ? (
+            <Badge variant="secondary" className="text-[11px] font-medium">
+              Dev preview · submission disabled
+            </Badge>
+          ) : null}
+        </div>
+        <CardDescription>
+          Assign one authorized role within your permitted branch scope.
+        </CardDescription>
+      </CardHeader>
+
+      <Separator />
+
+      <CardContent className="p-5 sm:p-6">
+        {branchesUnavailable ? (
+          <div
+            role="status"
+            className="mb-5 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-3 text-sm text-foreground"
+          >
+            <AlertCircle
+              className="mt-0.5 size-4 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-0.5">
+              <p className="font-medium">School branch data unavailable</p>
+              <p className="text-xs text-muted-foreground">
+                Real branch and region data will load once the Spring Boot API is connected. Registration submission is disabled until then.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        <form
+          onSubmit={(event) => {
+            if (isPreview) {
+              event.preventDefault();
+              return;
+            }
+            void handleSubmit(submitValues)(event);
+          }}
+          noValidate
+        >
+          <fieldset
+            disabled={formDisabled}
+            className="min-w-0 space-y-5"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField
+                label="Full Name"
+                htmlFor="reg-full-name"
+                error={errors.fullName?.message}
+              >
+                <Input
+                  id="reg-full-name"
+                  autoComplete="name"
+                  className="h-9 bg-background"
+                  aria-invalid={!!errors.fullName}
+                  aria-describedby={
+                    errors.fullName ? "reg-full-name-error" : undefined
+                  }
+                  {...register("fullName")}
+                />
+              </FormField>
+
+              <FormField
+                label="Email Address"
+                htmlFor="reg-email"
+                error={errors.email?.message}
+              >
+                <Input
+                  id="reg-email"
+                  type="email"
+                  autoComplete="email"
+                  className="h-9 bg-background"
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? "reg-email-error" : undefined}
+                  {...register("email")}
+                />
+              </FormField>
+
+              <FormField
+                label="Mobile Number"
+                htmlFor="reg-mobile"
+                error={errors.mobileNumber?.message}
+              >
+                <Input
+                  id="reg-mobile"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  maxLength={10}
+                  className="h-9 bg-background"
+                  aria-invalid={!!errors.mobileNumber}
+                  aria-describedby={
+                    errors.mobileNumber ? "reg-mobile-error" : undefined
+                  }
+                  {...register("mobileNumber")}
+                />
+              </FormField>
+
+              <FormField
+                label="Login ID"
+                htmlFor="reg-login-id"
+                error={errors.loginId?.message}
+              >
+                <Input
+                  id="reg-login-id"
+                  type="text"
+                  autoComplete="username"
+                  placeholder="Unique Login ID"
+                  className="h-9 bg-background"
+                  aria-invalid={!!errors.loginId}
+                  aria-describedby={
+                    errors.loginId ? "reg-login-id-error" : undefined
+                  }
+                  {...register("loginId")}
+                />
+              </FormField>
+
+              <FormField
+                label="School Branch"
+                htmlFor="reg-branch"
+                error={errors.branchId?.message}
+              >
+                <select
+                  id="reg-branch"
+                  className={selectCls}
+                  disabled={branchesUnavailable || Boolean(singleBranch)}
+                  aria-invalid={!!errors.branchId}
+                  aria-describedby={
+                    errors.branchId ? "reg-branch-error" : undefined
+                  }
+                  {...branchField}
+                  onChange={(event) => {
+                    branchField.onChange(event);
+                    handleBranchChange(event.target.value);
+                  }}
+                >
+                  {branchesUnavailable ? (
+                    <option value="">No authorized branches available</option>
+                  ) : (
+                    <>
+                      {!singleBranch ? (
+                        <option value="">Select branch</option>
+                      ) : null}
+                      {registerableBranches.map((branch) => (
+                        <option key={branch.id} value={branch.id}>
+                          {branch.name}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+              </FormField>
+
+              <FormField
+                label="Password"
+                htmlFor="reg-password"
+                error={errors.password?.message}
+              >
+                <div className="relative">
+                  <Input
+                    id="reg-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    className="h-9 bg-background pr-10"
+                    aria-invalid={!!errors.password}
+                    aria-describedby={
+                      errors.password
+                        ? "reg-password-error reg-password-strength"
+                        : "reg-password-strength"
+                    }
+                    {...register("password")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </FormField>
+
+              <FormField
+                label="Confirm Password"
+                htmlFor="reg-confirm-password"
+                error={errors.confirmPassword?.message}
+              >
+                <div className="relative">
+                  <Input
+                    id="reg-confirm-password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    className="h-9 bg-background pr-10"
+                    aria-invalid={!!errors.confirmPassword}
+                    aria-describedby={
+                      errors.confirmPassword
+                        ? "reg-confirm-password-error"
+                        : undefined
+                    }
+                    {...register("confirmPassword")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    aria-pressed={showConfirmPassword}
+                    className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </FormField>
+
+              <div className="sm:col-span-2">
+                <PasswordStrength
+                  id="reg-password-strength"
+                  password={watchedPassword}
+                />
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <Label>Role</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Select exactly one role authorized for the chosen branch.
+                  </p>
+                </div>
+                <Badge variant="secondary">
+                  {selectedRole ? ROLES[selectedRole].label : "None selected"}
+                </Badge>
+              </div>
+
+              {assignableRoleIds.length === 0 ? (
+                <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                  No roles can be assigned for the selected branch.
+                </p>
+              ) : (
+                <div
+                  role="radiogroup"
+                  aria-label="Assign role"
+                  aria-describedby={rolesError ? "reg-roles-error" : undefined}
+                  className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+                >
+                  {assignableRoleIds.map((roleId) => {
+                    const role = ROLES[roleId];
+                    const radioId = `reg-role-${roleId}`;
+                    const checked = selectedRole === roleId;
+
+                    return (
+                      <div
+                        key={roleId}
+                        className="flex items-center gap-2.5 rounded-lg border bg-muted/20 px-3 py-2.5"
+                      >
+                        <input
+                          id={radioId}
+                          type="radio"
+                          name="reg-role"
+                          value={roleId}
+                          checked={checked}
+                          onChange={() => selectRole(roleId)}
+                          className="size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
+                        />
+                        <Label
+                          htmlFor={radioId}
+                          className="cursor-pointer text-sm font-normal leading-snug"
+                        >
+                          {role.label}
+                        </Label>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {rolesError ? (
+                <p
+                  id="reg-roles-error"
+                  role="alert"
+                  className="text-xs text-destructive"
+                >
+                  {rolesError}
+                </p>
+              ) : null}
+            </div>
+
+            {serverError ? (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {serverError}
+              </p>
+            ) : null}
+
+            {successMessage ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/20 bg-success/10 px-3 py-2 text-sm text-success"
+              >
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                  {successMessage}
+                </span>
+                <Link
+                  href="/settings/users"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "h-8 border-success/30 bg-background text-foreground hover:bg-accent",
+                  )}
+                >
+                  View Users
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </div>
+            ) : null}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="submit"
+                disabled={formDisabled}
+              >
+                <UserPlus aria-hidden="true" />
+                {pending ? "Registering..." : "Register user"}
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

@@ -1,0 +1,13 @@
+/*
+ * Intentionally left empty and unimported.
+ *
+ * The repository's next.config.ts configures a global `*.css` Turbopack rule
+ * (`loaders: ["@tailwindcss/turbopack"], as: "*.css"`), which causes `.module.css`
+ * files to be compiled as plain CSS instead of hashed CSS Modules (making
+ * `styles.*` evaluate to `undefined`).
+ *
+ * All screen-scoped cream/navy/gold styling for /login and /initial-setup is
+ * applied directly inside auth-split-shell.tsx and those two screens via
+ * scoped Tailwind utilities and inline CSS custom properties so no global CSS,
+ * theme token, or other screen is affected.
+ */

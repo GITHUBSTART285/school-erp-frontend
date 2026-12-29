@@ -1,16 +1,26 @@
 
 import { cacheLife, cacheTag } from "next/cache";
 
+import { hasRole } from "@/lib/rbac";
 import { getAdmissionDashboardMetrics } from "@/services/admissions/admissions.service";
+import { isDevAuthEnabled } from "@/services/dev/dev-auth.store";
+import {
+  getMyOrganization,
+  listOrganizationBranches,
+} from "@/services/organization/organization.service";
+import { getSchoolConfig } from "@/services/settings/school-config.service";
 import { CLASS_NAMES } from "@/schemas/students/student.schema";
 import type {
   Activity,
   ApiResponse,
   AttentionItem,
   DashboardCharts,
+  DashboardContext,
+  DashboardSnapshotResult,
   DashboardSummary,
   EventItem,
 } from "@/types/dashboard/dashboard.types";
+import type { AuthUser } from "@/types/rbac/rbac.types";
 
 /**
  * Dashboard service
@@ -76,7 +86,7 @@ const SUMMARY: DashboardSummary = {
       key: "students",
       label: "Active Students",
       value: "1,248",
-      note: "â†‘ 5% vs last year",
+      note: "↑ 5% vs last year (demo)",
       positive: true,
       spark: [28, 24, 26, 16, 18, 6],
     },
@@ -84,7 +94,7 @@ const SUMMARY: DashboardSummary = {
       key: "teachers",
       label: "Teachers",
       value: "86",
-      note: "â†‘ 2% vs last year",
+      note: "↑ 2% vs last year (demo)",
       positive: true,
       spark: [26, 22, 25, 18, 14, 10],
     },
@@ -92,7 +102,7 @@ const SUMMARY: DashboardSummary = {
       key: "staff",
       label: "Staff",
       value: "42",
-      note: "â†‘ 1% vs last year",
+      note: "↑ 1% vs last year (demo)",
       positive: true,
       spark: [24, 26, 20, 22, 16, 12],
     },
@@ -100,30 +110,30 @@ const SUMMARY: DashboardSummary = {
       key: "attendance",
       label: "Today's Attendance",
       value: "94.2%",
-      note: "â†‘ 1.1% vs yesterday",
+      note: "↑ 1.1% vs yesterday (demo)",
       positive: true,
       spark: [26, 16, 22, 10, 14, 6],
     },
     {
       key: "fees",
       label: "Monthly Fee Collection",
-      value: "â‚¹8.4L",
-      note: "â†‘ 8.5% this month",
+      value: "₹8.4L",
+      note: "↑ 8.5% this month (demo)",
       positive: true,
       spark: [28, 20, 24, 12, 16, 8],
     },
     {
       key: "pending",
       label: "Pending Dues",
-      value: "â‚¹2.1L",
-      note: "31 invoices overdue",
+      value: "₹2.1L",
+      note: "31 invoices overdue (demo)",
       positive: false,
       spark: [8, 18, 10, 22, 14, 24],
     },
     {
       key: "expenses",
       label: "Monthly Expenses",
-      value: "â‚¹3.2L",
+      value: "₹3.2L",
       note: "Demo data",
       positive: false,
       spark: [12, 16, 14, 20, 18, 22],
@@ -132,7 +142,7 @@ const SUMMARY: DashboardSummary = {
       key: "enquiries",
       label: "Open Admission Enquiries",
       value: "48",
-      note: "Demo data",
+      note: "Demo in-memory count",
       positive: true,
       spark: [10, 14, 12, 18, 20, 24],
     },
@@ -140,7 +150,7 @@ const SUMMARY: DashboardSummary = {
       key: "exams",
       label: "Upcoming Exams",
       value: "3",
-      note: "Scheduled exams",
+      note: "Scheduled exams (demo)",
       positive: true,
       spark: [24, 22, 26, 14, 16, 8],
     },
@@ -266,7 +276,7 @@ const ACTIVITIES: Activity[] = [
   {
     id: "activity-2",
     type: "payment",
-    text: "Fee payment received: â‚¹25,000",
+    text: "Fee payment received: ₹25,000",
     time: "3 hrs ago",
     actor: "Accounts",
     branchName: "Branch A",
@@ -318,14 +328,14 @@ const EVENTS: EventItem[] = [
     month: "Jan",
     day: "05",
     title: "Upcoming examination",
-    meta: "Academic schedule Â· Demo",
+    meta: "Academic schedule · Demo",
   },
   {
     id: "event-2",
     month: "Jan",
     day: "12",
     title: "Academic review",
-    meta: "School administration Â· Demo",
+    meta: "School administration · Demo",
   },
 ];
 
@@ -392,4 +402,204 @@ export async function getUpcomingEvents(): Promise<
   cacheLife("hours");
 
   return ok(EVENTS);
+}
+
+/**
+ * Server-validated Super Admin dashboard snapshot scoped strictly to the
+ * authenticated actor's organization, selected branch, and academic year.
+ *
+ * Security & honesty rules:
+ * - Production mode fails closed (`UNAVAILABLE`); never serves demo numbers.
+ * - Rejects unauthorized/foreign `branchId` and invalid `academicYearId`.
+ * - Does NOT silently bridge organization-domain branch IDs to `DEMO_BRANCHES`.
+ * - When per-branch or non-active-year backend data is unavailable, sets
+ *   `hasMetrics: false` with an explicit explanation instead of inventing numbers.
+ */
+export async function getDashboardSnapshot(
+  actor: AuthUser | null,
+  rawParams: { branchId?: string | null; academicYearId?: string | null } = {},
+): Promise<DashboardSnapshotResult> {
+  if (!isDevAuthEnabled()) {
+    return {
+      ok: false,
+      code: "UNAVAILABLE",
+      message:
+        "Consolidated dashboard analytics are paused until the Spring Boot API is connected.",
+    };
+  }
+
+  if (!actor) {
+    return {
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "Authentication required.",
+    };
+  }
+
+  if (!hasRole(actor, "SUPER_GROUP_ADMIN")) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message:
+        "Only Super / Group Admin accounts can access the global dashboard.",
+    };
+  }
+
+  const orgId =
+    typeof actor.organizationId === "string" ? actor.organizationId.trim() : "";
+  if (!orgId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
+    };
+  }
+
+  const [orgRes, branchesRes, configRes] = await Promise.all([
+    getMyOrganization(actor),
+    listOrganizationBranches(actor),
+    getSchoolConfig(actor),
+  ]);
+
+  if (!orgRes.ok) {
+    return { ok: false, code: orgRes.code, message: orgRes.message };
+  }
+  if (!branchesRes.ok) {
+    return { ok: false, code: branchesRes.code, message: branchesRes.message };
+  }
+  if (!configRes.ok) {
+    return { ok: false, code: configRes.code, message: configRes.message };
+  }
+
+  const branches = branchesRes.data.map((b) => ({
+    id: b.id,
+    name: b.name,
+    code: b.code,
+    isActive: b.isActive,
+  }));
+  const academicYears = configRes.data.academicYears.map((y) => ({
+    id: y.id,
+    label: y.label,
+    startDate: y.startDate,
+    endDate: y.endDate,
+    status: y.status,
+    isLocked: y.isLocked,
+  }));
+
+  const activeYear =
+    academicYears.find((y) => y.status === "active") ?? academicYears[0] ?? null;
+
+  const requestedBranchId =
+    typeof rawParams.branchId === "string" && rawParams.branchId.trim()
+      ? rawParams.branchId.trim()
+      : null;
+  const requestedYearId =
+    typeof rawParams.academicYearId === "string" && rawParams.academicYearId.trim()
+      ? rawParams.academicYearId.trim()
+      : null;
+
+  const baseContext: DashboardContext = {
+    organizationId: orgRes.data.id,
+    organizationName: orgRes.data.name,
+    branches,
+    academicYears,
+    selectedBranchId: null,
+    selectedBranch: null,
+    selectedAcademicYearId: activeYear?.id ?? null,
+    selectedAcademicYear: activeYear,
+    isOrganizationWide: true,
+    isActiveAcademicYear: activeYear ? activeYear.status === "active" : false,
+  };
+
+  if (requestedBranchId && requestedBranchId !== "all") {
+    const branch = branches.find((b) => b.id === requestedBranchId);
+    if (!branch) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message:
+          "The requested branch was not found in your organization or you are not authorized to view it.",
+        context: baseContext,
+      };
+    }
+    baseContext.selectedBranchId = branch.id;
+    baseContext.selectedBranch = branch;
+    baseContext.isOrganizationWide = false;
+  }
+
+  if (requestedYearId) {
+    const year = academicYears.find((y) => y.id === requestedYearId);
+    if (!year) {
+      return {
+        ok: false,
+        code: "VALIDATION",
+        message:
+          "The selected academic year is not valid for your organization.",
+        context: baseContext,
+      };
+    }
+    baseContext.selectedAcademicYearId = year.id;
+    baseContext.selectedAcademicYear = year;
+    baseContext.isActiveAcademicYear = year.status === "active";
+  }
+
+  // Branch-specific metrics and historical/upcoming academic years are not yet
+  // partitioned in the backend. Never fabricate per-branch or historical figures.
+  if (!baseContext.isOrganizationWide) {
+    return {
+      ok: true,
+      data: {
+        context: baseContext,
+        hasMetrics: false,
+        unavailableReason: `Per-branch live analytics for "${baseContext.selectedBranch?.name ?? "selected branch"}" (${baseContext.selectedBranch?.code ?? ""}) require Spring Boot backend integration. Demo metrics are not silently bridged to organization branch IDs.`,
+        isDemoData: true,
+        summary: null,
+        charts: null,
+        activities: [],
+        attention: [],
+        events: [],
+      },
+    };
+  }
+
+  if (!baseContext.isActiveAcademicYear && baseContext.selectedAcademicYear) {
+    return {
+      ok: true,
+      data: {
+        context: baseContext,
+        hasMetrics: false,
+        unavailableReason: `Historical/upcoming analytics for academic year ${baseContext.selectedAcademicYear.label} (${baseContext.selectedAcademicYear.status}) require backend database queries. Switch back to the active academic year to inspect current demo metrics.`,
+        isDemoData: true,
+        summary: null,
+        charts: null,
+        activities: [],
+        attention: [],
+        events: [],
+      },
+    };
+  }
+
+  const [summaryRes, chartsRes, activitiesRes, attentionRes, eventsRes] =
+    await Promise.all([
+      getDashboardSummary(),
+      getDashboardCharts(),
+      getRecentActivities(),
+      getAttentionItems(),
+      getUpcomingEvents(),
+    ]);
+
+  return {
+    ok: true,
+    data: {
+      context: baseContext,
+      hasMetrics: true,
+      unavailableReason: null,
+      isDemoData: true,
+      summary: summaryRes.data,
+      charts: chartsRes.data,
+      activities: activitiesRes.data,
+      attention: attentionRes.data,
+      events: eventsRes.data,
+    },
+  };
 }

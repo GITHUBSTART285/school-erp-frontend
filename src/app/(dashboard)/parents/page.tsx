@@ -1,19 +1,61 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Users } from "lucide-react";
 
 import { Badge } from "@/components/atoms/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
+import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
+import { PERMISSIONS } from "@/constants/rbac";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { getCurrentUser } from "@/lib/auth-session";
+import { canAccessRoute, hasAnyPermission } from "@/lib/rbac";
 import { getParentsList } from "@/services/students/students.queries";
 
 export const metadata: Metadata = {
   title: "Parents",
 };
 
+const STAFF_PARENTS_PERMISSIONS = [
+  PERMISSIONS.STUDENTS_FULL_ACCESS,
+  PERMISSIONS.STUDENTS_MANAGE,
+  PERMISSIONS.STUDENTS_APPROVE_TRANSFER,
+  PERMISSIONS.STUDENTS_VIEW,
+] as const;
+
 async function ParentsContent() {
-  const parents = await getParentsList();
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  if (!canAccessRoute(user, "/parents")) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Parents access restricted"
+          description="You do not have permission to view parents and guardians."
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
+  const allParents = await getParentsList();
+  const isStaff = hasAnyPermission(user, STAFF_PARENTS_PERMISSIONS);
+  const linkedIds = new Set(user.linkedStudentIds ?? []);
+  const parents = isStaff
+    ? allParents
+    : allParents
+        .map((parent) => ({
+          ...parent,
+          children: parent.children.filter((child) => linkedIds.has(child.id)),
+        }))
+        .filter((parent) => parent.children.length > 0);
 
   if (parents.length === 0) {
     return (

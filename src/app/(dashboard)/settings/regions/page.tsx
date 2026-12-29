@@ -1,0 +1,180 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { AlertTriangle, MapPin } from "lucide-react";
+
+import { Badge } from "@/components/atoms/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/atoms/breadcrumb";
+import { Card } from "@/components/atoms/card";
+import { Skeleton } from "@/components/atoms/skeleton";
+import { SettingsSubnav } from "@/components/molecules/settings-subnav";
+import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
+import { RegionsCitiesManager } from "@/components/organisms/organization/regions-cities-manager";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { getCurrentUser } from "@/lib/auth-session";
+import { hasRole } from "@/lib/rbac";
+import { isDevAuthEnabled } from "@/services/dev/dev-auth.store";
+import {
+  listOrganizationBranches,
+  listOrganizationCities,
+  listOrganizationRegions,
+} from "@/services/organization/organization.service";
+
+export const metadata: Metadata = {
+  title: "Regions & Cities",
+};
+
+async function RegionsContent() {
+  await connection();
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  if (!hasRole(user, "SUPER_GROUP_ADMIN") || !user.organizationId?.trim()) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Regions & cities restricted"
+          description={
+            !hasRole(user, "SUPER_GROUP_ADMIN")
+              ? "Only Super / Group Admin accounts can manage organization regions and cities."
+              : "Your account is missing an authorized organization identity."
+          }
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
+  const [regionsRes, citiesRes, branchesRes] = await Promise.all([
+    listOrganizationRegions(user),
+    listOrganizationCities(user),
+    listOrganizationBranches(user),
+  ]);
+
+  const unavailableMessage = !regionsRes.ok
+    ? regionsRes.message
+    : !citiesRes.ok
+      ? citiesRes.message
+      : !branchesRes.ok
+        ? branchesRes.message
+        : null;
+
+  return (
+    <div className="space-y-component">
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink render={<Link href="/dashboard" />}>
+              Dashboard
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbLink render={<Link href="/settings" />}>
+              Settings
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>Regions &amp; Cities</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">
+            Regions &amp; Cities
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage regional groupings and cities used by branches within your organization.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary" className="gap-1.5 font-medium">
+            <MapPin className="size-3.5" aria-hidden="true" />
+            Multi-city hierarchy
+          </Badge>
+          {isDevAuthEnabled() ? (
+            <Badge
+              variant="outline"
+              className="text-[11px] font-medium text-muted-foreground"
+            >
+              Development data (in-memory)
+            </Badge>
+          ) : null}
+        </div>
+      </div>
+
+      <SettingsSubnav />
+
+      {unavailableMessage ? (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Region &amp; city service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {unavailableMessage}
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <RegionsCitiesManager
+          regions={regionsRes.ok ? regionsRes.data : []}
+          cities={citiesRes.ok ? citiesRes.data : []}
+          branches={branchesRes.ok ? branchesRes.data : []}
+        />
+      )}
+    </div>
+  );
+}
+
+function RegionsSkeleton() {
+  return (
+    <div className="space-y-component" aria-busy="true">
+      <span className="sr-only">Loading regions and cities...</span>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Card key={index} className="h-full flex-row items-center gap-3.5 p-4">
+            <Skeleton className="size-10 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-6 w-12" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          </Card>
+        ))}
+      </div>
+      <Skeleton className="h-56 w-full rounded-xl" />
+    </div>
+  );
+}
+
+export default function RegionsPage() {
+  return (
+    <Suspense fallback={<RegionsSkeleton />}>
+      <RegionsContent />
+    </Suspense>
+  );
+}

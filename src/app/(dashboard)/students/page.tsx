@@ -1,8 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
+import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { StudentsManager } from "@/components/organisms/students/students-manager";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { getCurrentUser } from "@/lib/auth-session";
+import { canAccessRoute, hasRole } from "@/lib/rbac";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import { getStudents } from "@/services/students/students.queries";
 import type { StudentBranch } from "@/types/students/student.types";
@@ -16,13 +22,53 @@ type SearchParams = Promise<{ q?: string; class?: string; branch?: string; page?
 const PAGE_SIZE = 10;
 
 async function StudentsContent({ searchParams }: { searchParams: SearchParams }) {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  if (!canAccessRoute(user, "/students")) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Students access restricted"
+          description="You do not have permission to view the students directory."
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
   const sp = await searchParams;
   const rawPage = sp.page ?? "";
   const page = /^\d+$/.test(rawPage) ? Math.max(1, Number(rawPage)) : 1;
-  const branch =
+  const requestedBranch =
     sp.branch && DEMO_BRANCHES.includes(sp.branch as StudentBranch)
       ? (sp.branch as StudentBranch)
       : undefined;
+
+  const isGlobalOrRegional =
+    hasRole(user, "SUPER_GROUP_ADMIN") || hasRole(user, "CITY_REGIONAL_HEAD");
+  const userBranch =
+    user.branchId && DEMO_BRANCHES.includes(user.branchId as StudentBranch)
+      ? (user.branchId as StudentBranch)
+      : undefined;
+
+  if (!isGlobalOrRegional && userBranch && requestedBranch && requestedBranch !== userBranch) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Branch access restricted"
+          description="You can only view students belonging to your assigned branch."
+          backHref="/students"
+          backLabel="View your branch students"
+        />
+      </div>
+    );
+  }
+
+  const branch = !isGlobalOrRegional && userBranch ? userBranch : requestedBranch;
 
   const data = await getStudents({
     q: (sp.q ?? "").slice(0, 100),

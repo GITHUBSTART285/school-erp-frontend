@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -16,10 +15,15 @@ import {
   SidebarRail,
 } from "@/components/organisms/layout/sidebar";
 import { navItems } from "@/constants/nav";
+import { useCurrentUser } from "@/hooks/use-permission";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { canAccessRoute } from "@/lib/rbac";
 
 const iconColors: Record<string, string> = {
   "/dashboard": "text-violet-300",
+  "/admissions": "text-lime-300",
   "/students": "text-sky-400",
+  "/parents": "text-amber-300",
   "/teachers": "text-emerald-400",
   "/academics": "text-pink-400",
   "/attendance": "text-teal-300",
@@ -32,23 +36,21 @@ const iconColors: Record<string, string> = {
   "/hr": "text-fuchsia-400",
   "/reports": "text-indigo-300",
   "/settings": "text-slate-300",
-    "/admissions": "text-lime-300",
-  "/expenses": "text-rose-400",
-  "/certificates": "text-amber-400",
-  "/inventory": "text-blue-300",
-  "/gate-pass": "text-emerald-300",
-  "/events": "text-purple-300",
-  "/medical": "text-red-300",
 };
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const user = useCurrentUser();
+  const homeHref = user ? getPostLoginRoute(user) : "/login";
+  const visibleNavItems = navItems.filter((item) =>
+    canAccessRoute(user, item.href),
+  );
 
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border pb-4">
         <Link
-          href="/dashboard"
+          href={homeHref}
           className="flex flex-col items-center gap-2 pt-2 text-center group-data-[collapsible=icon]:pt-0"
         >
           <div className="flex size-11 items-center justify-center rounded-xl bg-primary font-display text-xl font-semibold text-primary-foreground">
@@ -66,7 +68,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => {
+              {visibleNavItems.map((item) => {
                 const active =
                   pathname === item.href || pathname.startsWith(item.href + "/");
 
@@ -81,9 +83,6 @@ export function AppSidebar() {
                         className={active ? "text-white" : iconColors[item.href]}
                       />
                       <span>{item.title}</span>
-                      {item.chevron && (
-                        <ChevronRight className="ml-auto size-4 opacity-70" />
-                      )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 );

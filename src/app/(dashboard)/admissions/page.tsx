@@ -1,9 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
+import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { AdmissionsManager } from "@/components/organisms/admissions/admissions-manager";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { getCurrentUser } from "@/lib/auth-session";
+import { canAccessRoute } from "@/lib/rbac";
 import {
   CLASS_NAMES,
   DEMO_BRANCHES,
@@ -40,6 +46,24 @@ async function AdmissionsContent({
 }: {
   searchParams: SearchParams;
 }) {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  if (!canAccessRoute(user, "/admissions")) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Admissions access restricted"
+          description="Only Super / Group Admin accounts can access Admissions until module permissions are confirmed."
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
   const sp = await searchParams;
   const rawPage = sp.page ?? "";
   const page = /^\d+$/.test(rawPage) ? Math.max(1, Number(rawPage)) : 1;

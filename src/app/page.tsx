@@ -1,7 +1,28 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
+
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { getCurrentUser } from "@/lib/auth-session";
+import {
+  hasDevSuperAdmin,
+  isDevAuthEnabled,
+} from "@/services/dev/dev-auth.store";
+
+async function HomeRedirect() {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user && isDevAuthEnabled() && !hasDevSuperAdmin()) {
+    redirect("/initial-setup");
+  }
+  redirect(getPostLoginRoute(user));
+  return null;
+}
 
 export default function HomePage() {
-  // Abhi auth nahi hai, isliye seedha dashboard par bhejte hain.
-  // Auth lagne ke baad yahan token check karenge.
-  redirect("/dashboard");
+  return (
+    <Suspense fallback={null}>
+      <HomeRedirect />
+    </Suspense>
+  );
 }

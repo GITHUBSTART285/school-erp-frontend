@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import {
@@ -133,7 +133,7 @@ export function TrendCharts({ data }: { data: DashboardCharts }) {
         yWidth={42}
       />
 
-      <Panel title="Fee collection" action="Monthly Â· â‚¹">
+      <Panel title="Fee collection" action="Monthly · ₹">
         <Chart>
           <BarChart data={data.fees}>
             <CartesianGrid
@@ -146,7 +146,7 @@ export function TrendCharts({ data }: { data: DashboardCharts }) {
             <Tooltip {...tooltipProps} />
             <Bar
               dataKey="amount"
-              name="Fee collection (â‚¹ lakh)"
+              name="Fee collection (₹ lakh)"
               fill={BLUE}
               radius={[6, 6, 0, 0]}
               isAnimationActive={false}
@@ -250,7 +250,7 @@ export function FinanceCashflow({
   data: DashboardCharts["financeCashflow"];
 }) {
   return (
-    <Panel title="Fee vs. expense cashflow" action="Monthly Â· â‚¹">
+    <Panel title="Fee vs. expense cashflow" action="Monthly · ₹">
       <Chart>
         <BarChart data={data}>
           <CartesianGrid
@@ -263,15 +263,15 @@ export function FinanceCashflow({
             width={55}
             tickFormatter={(value: number) =>
               value >= 100000
-                ? `â‚¹${(value / 100000).toFixed(1)}L`
-                : `â‚¹${value}`
+                ? `₹${(value / 100000).toFixed(1)}L`
+                : `₹${value}`
             }
             {...axis}
           />
           <Tooltip
             {...tooltipProps}
             formatter={(value) =>
-              `â‚¹${Number(value).toLocaleString("en-IN")}`
+              `₹${Number(value).toLocaleString("en-IN")}`
             }
           />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
@@ -331,7 +331,7 @@ export function ClassDistribution({
                 className="size-2.5 rounded-sm"
                 style={{ background: item.color }}
               />
-              {item.name} Â· {item.value}%
+              {item.name} · {item.value}%
             </li>
           ))}
         </ul>
