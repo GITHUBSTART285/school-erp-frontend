@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import {
   Breadcrumb,
@@ -12,38 +14,46 @@ import {
 } from "@/components/atoms/breadcrumb";
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
+import { SettingsSubnav } from "@/components/molecules/settings-subnav";
 import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { UsersManager } from "@/components/organisms/users/users-manager";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
-import { canRegisterUsers } from "@/lib/rbac";
+import { canRegisterUsers, getRegisterableBranches } from "@/lib/rbac";
 import { isDevAuthEnabled } from "@/services/dev/dev-auth.store";
 import { listManagedUsers } from "@/services/users/user-management.service";
+import { getAvailableBranches } from "@/services/users/user-registration.service";
 
 export const metadata: Metadata = {
   title: "Manage Users",
 };
 
 async function UsersContent() {
+  await connection();
   const user = await getCurrentUser();
 
-  if (!user || !canRegisterUsers(user)) {
+  if (!user) {
+    redirect("/login");
+  }
+
+  if (!canRegisterUsers(user)) {
     return (
       <div className="space-y-component py-4">
         <UnauthorizedState
           title="User management restricted"
-          description={
-            user
-              ? "Only Super / Group Admin accounts can view and manage registered users."
-              : "Please sign in with an authorized Super / Group Admin account to manage users."
-          }
-          backHref="/dashboard"
-          backLabel="Back to Dashboard"
+          description="Only Super / Group Admin accounts can view and manage registered users."
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
         />
       </div>
     );
   }
 
-  const users = await listManagedUsers();
+  const [users, allBranches] = await Promise.all([
+    listManagedUsers(),
+    getAvailableBranches(),
+  ]);
+  const registerableBranches = getRegisterableBranches(user, allBranches);
 
   return (
     <div className="space-y-component">
@@ -72,11 +82,18 @@ async function UsersContent() {
           Manage Users
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Review registered accounts, assigned roles, and branch access scopes.
+          Review registered accounts, edit profiles, reset passwords, manage roles, and control access status.
         </p>
       </div>
 
-      <UsersManager users={users} isDevMode={isDevAuthEnabled()} />
+      <SettingsSubnav />
+
+      <UsersManager
+        users={users}
+        branches={registerableBranches}
+        currentUserId={user.id}
+        isDevMode={isDevAuthEnabled()}
+      />
     </div>
   );
 }

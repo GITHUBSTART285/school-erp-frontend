@@ -48,7 +48,7 @@ export function Header() {
 
   async function handleLogout() {
     await logoutAction();
-    router.replace("/login");
+    router.replace("/login?reason=logout");
     router.refresh();
   }
   const timestamp = useSyncExternalStore(
@@ -70,14 +70,24 @@ export function Header() {
       <GlobalSearch className="hidden md:block" />
 
       <div className="ml-auto flex items-center gap-element">
-        <select aria-label="Branch" defaultValue="all" className={`hidden lg:block ${control}`}>
+        <select
+          aria-label="Branch (not connected yet)"
+          title="Branch switching is not connected yet"
+          defaultValue="all"
+          disabled
+          className={`hidden disabled:cursor-not-allowed disabled:opacity-60 lg:block ${control}`}
+        >
           <option value="all">All Branches</option>
-          <option value="main">Main Branch (Demo)</option>
         </select>
 
-        <select aria-label="Academic year" defaultValue="2026-27" className={control}>
+        <select
+          aria-label="Academic year (not connected yet)"
+          title="Session switching is not connected yet"
+          defaultValue="2026-27"
+          disabled
+          className={`disabled:cursor-not-allowed disabled:opacity-60 ${control}`}
+        >
           <option value="2026-27">Session 2026-27</option>
-          <option value="2025-26">Session 2025-26</option>
         </select>
 
         {now && (
@@ -89,11 +99,14 @@ export function Header() {
           </div>
         )}
 
-        <button type="button" aria-label="Notifications, 3 unread" className={iconButton}>
-          <Bell className="size-4" />
-          <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
-            3
-          </span>
+        <button
+          type="button"
+          disabled
+          aria-label="Notifications (not connected yet)"
+          title="Notifications are not connected yet"
+          className={`${iconButton} disabled:cursor-not-allowed`}
+        >
+          <Bell className="size-4" aria-hidden="true" />
         </button>
 
         <button
@@ -148,8 +161,18 @@ export function Header() {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Profile</DropdownMenuItem>
-            <DropdownMenuItem>Change password</DropdownMenuItem>
+            <DropdownMenuItem disabled>
+              Profile
+              <span className="ml-auto text-[10px] text-muted-foreground">
+                Unavailable
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled>
+              Change password
+              <span className="ml-auto text-[10px] text-muted-foreground">
+                Unavailable
+              </span>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {

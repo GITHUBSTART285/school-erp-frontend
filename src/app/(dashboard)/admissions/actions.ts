@@ -14,17 +14,31 @@ import {
   updateAdmission,
   updateAdmissionEntranceStatus,
 } from "@/services/admissions/admissions.service";
+import { requireAuth } from "@/lib/route-guard";
+import { hasRole } from "@/lib/rbac";
 import { studentSchema } from "@/schemas/students/student.schema";
 import { createStudent } from "@/services/students/students.service";
 import type { ActionResult } from "@/types/action-result";
 
-
-// TODO (auth step): add role check before production.
+async function requireAdmissionsAdmin() {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth;
+  if (!hasRole(auth.user, "SUPER_GROUP_ADMIN")) {
+    return {
+      ok: false as const,
+      message: "You do not have permission to manage admissions.",
+    };
+  }
+  return auth;
+}
 
 export async function saveAdmissionAction(
   id: string | null,
   raw: unknown,
 ): Promise<ActionResult> {
+  const auth = await requireAdmissionsAdmin();
+  if (!auth.ok) return { ok: false, message: auth.message };
+
   const parsed = admissionSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -60,6 +74,9 @@ export async function addFollowUpAction(
   enquiryId: string,
   raw: unknown,
 ): Promise<ActionResult> {
+  const auth = await requireAdmissionsAdmin();
+  if (!auth.ok) return { ok: false, message: auth.message };
+
   const parsed = followUpSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -92,6 +109,9 @@ export async function updateEntranceStatusAction(
   enquiryId: string,
   raw: unknown,
 ): Promise<ActionResult> {
+  const auth = await requireAdmissionsAdmin();
+  if (!auth.ok) return { ok: false, message: auth.message };
+
   const parsed = entranceStatusSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -128,6 +148,9 @@ export async function convertEnquiryAction(
   enquiryId: string,
   raw: unknown,
 ): Promise<ActionResult> {
+  const auth = await requireAdmissionsAdmin();
+  if (!auth.ok) return { ok: false, message: auth.message };
+
   const parsed = studentSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};

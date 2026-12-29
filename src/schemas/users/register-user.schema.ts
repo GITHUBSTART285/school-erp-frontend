@@ -32,7 +32,11 @@ export const registerUserSchema = z
     password: z
       .string()
       .min(8, "Password must be at least 8 characters.")
-      .max(128, "Password must be 128 characters or fewer."),
+      .max(128, "Password must be 128 characters or fewer.")
+      .regex(/[A-Z]/, "Include at least one uppercase letter.")
+      .regex(/[a-z]/, "Include at least one lowercase letter.")
+      .regex(/\d/, "Include at least one number.")
+      .regex(/[^A-Za-z0-9]/, "Include at least one special character."),
 
     confirmPassword: z.string().min(1, "Confirm your password."),
 

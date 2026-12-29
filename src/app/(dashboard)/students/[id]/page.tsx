@@ -1,12 +1,20 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { Card, CardContent, CardHeader } from "@/components/atoms/card";
 import { Separator } from "@/components/atoms/separator";
 import { Skeleton } from "@/components/atoms/skeleton";
+import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { StudentProfile } from "@/components/organisms/students/student-profile";
+import { PERMISSIONS } from "@/constants/rbac";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { getCurrentUser } from "@/lib/auth-session";
+import { canAccessRoute, hasPermission, hasRole } from "@/lib/rbac";
+import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import { getStudentById } from "@/services/students/students.queries";
+import type { StudentBranch } from "@/types/students/student.types";
 
 export const metadata: Metadata = {
   title: "Student Profile",
@@ -15,11 +23,63 @@ export const metadata: Metadata = {
 type Params = Promise<{ id: string }>;
 
 async function StudentProfileContent({ params }: { params: Params }) {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
   const { id } = await params;
+  const hasStaffAccess = canAccessRoute(user, "/students");
+  const isOwnStudentRecord =
+    hasPermission(user, PERMISSIONS.STUDENTS_OWN_RECORD) &&
+    user.studentId === id;
+  const isLinkedChildRecord =
+    hasPermission(user, PERMISSIONS.STUDENTS_LINKED_CHILD) &&
+    Boolean(user.linkedStudentIds?.includes(id));
+
+  if (!hasStaffAccess && !isOwnStudentRecord && !isLinkedChildRecord) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Student record restricted"
+          description="You do not have permission to view this student profile."
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
   const student = await getStudentById(id);
 
   if (!student) {
     notFound();
+  }
+
+  if (
+    hasStaffAccess &&
+    !hasRole(user, "SUPER_GROUP_ADMIN") &&
+    !hasRole(user, "CITY_REGIONAL_HEAD") &&
+    user.branchId &&
+    DEMO_BRANCHES.includes(user.branchId as StudentBranch)
+  ) {
+    const studentBranch =
+      student.branch && DEMO_BRANCHES.includes(student.branch)
+        ? student.branch
+        : DEMO_BRANCHES[0];
+    if (studentBranch !== user.branchId) {
+      return (
+        <div className="space-y-component py-4">
+          <UnauthorizedState
+            title="Branch access restricted"
+            description="You can only view student profiles belonging to your assigned branch."
+            backHref="/students"
+            backLabel="Back to Students"
+          />
+        </div>
+      );
+    }
   }
 
   return <StudentProfile student={student} />;

@@ -59,6 +59,7 @@ export type AuthUser = {
   name: string;
   email: string;
   roles: readonly RoleId[];
+  organizationId?: string | null;
   authorizedBranchIds?: readonly string[];
   assignedRegionIds?: readonly string[];
   branchId?: string | null;

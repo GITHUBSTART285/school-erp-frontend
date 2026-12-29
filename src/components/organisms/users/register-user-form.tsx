@@ -1,12 +1,20 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useForm, useWatch, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2, UserPlus } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  UserPlus,
+} from "lucide-react";
 
 import { Badge } from "@/components/atoms/badge";
-import { Button } from "@/components/atoms/button";
+import { Button, buttonVariants } from "@/components/atoms/button";
 import {
   Card,
   CardContent,
@@ -14,11 +22,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/atoms/card";
-import { Checkbox } from "@/components/atoms/checkbox";
 import { Input } from "@/components/atoms/input";
 import { Label } from "@/components/atoms/label";
 import { Separator } from "@/components/atoms/separator";
 import { FormField } from "@/components/molecules/form-field";
+import { PasswordStrength } from "@/components/molecules/password-strength";
+import { cn } from "@/lib/utils";
 import { ROLES, ROLE_IDS } from "@/constants/rbac";
 import {
   getAssignableRoles,
@@ -56,6 +65,8 @@ export function RegisterUserForm({
   previewMode = false,
 }: RegisterUserFormProps) {
   const [pending, startTransition] = useTransition();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const submittingRef = useRef(false);
@@ -90,10 +101,12 @@ export function RegisterUserForm({
 
   const watchedBranchId = useWatch({ control, name: "branchId" });
   const watchedRoles = useWatch({ control, name: "roles" });
+  const watchedPassword = useWatch({ control, name: "password" }) ?? "";
   const selectedRoles = useMemo<RoleId[]>(
     () => (Array.isArray(watchedRoles) ? watchedRoles : []),
     [watchedRoles],
   );
+  const selectedRole: RoleId | null = selectedRoles[0] ?? null;
 
   const assignableRoleIds = useMemo<RoleId[]>(() => {
     if (isPreview) {
@@ -111,15 +124,9 @@ export function RegisterUserForm({
 
   const branchField = register("branchId");
 
-  function toggleRole(roleId: RoleId, checked: boolean) {
+  function selectRole(roleId: RoleId) {
     if (isPreview || !assignableRoleIds.includes(roleId)) return;
-    const nextSet = new Set<RoleId>(selectedRoles);
-    if (checked) {
-      nextSet.add(roleId);
-    } else {
-      nextSet.delete(roleId);
-    }
-    setValue("roles", Array.from(nextSet), { shouldValidate: true });
+    setValue("roles", [roleId], { shouldValidate: true });
   }
 
   function handleBranchChange(nextBranchId: string) {
@@ -208,7 +215,7 @@ export function RegisterUserForm({
           ) : null}
         </div>
         <CardDescription>
-          Assign one or more authorized roles within your permitted branch scope.
+          Assign one authorized role within your permitted branch scope.
         </CardDescription>
       </CardHeader>
 
@@ -361,17 +368,34 @@ export function RegisterUserForm({
                 htmlFor="reg-password"
                 error={errors.password?.message}
               >
-                <Input
-                  id="reg-password"
-                  type="password"
-                  autoComplete="new-password"
-                  className="h-9 bg-background"
-                  aria-invalid={!!errors.password}
-                  aria-describedby={
-                    errors.password ? "reg-password-error" : undefined
-                  }
-                  {...register("password")}
-                />
+                <div className="relative">
+                  <Input
+                    id="reg-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    className="h-9 bg-background pr-10"
+                    aria-invalid={!!errors.password}
+                    aria-describedby={
+                      errors.password
+                        ? "reg-password-error reg-password-strength"
+                        : "reg-password-strength"
+                    }
+                    {...register("password")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </FormField>
 
               <FormField
@@ -379,20 +403,46 @@ export function RegisterUserForm({
                 htmlFor="reg-confirm-password"
                 error={errors.confirmPassword?.message}
               >
-                <Input
-                  id="reg-confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  className="h-9 bg-background"
-                  aria-invalid={!!errors.confirmPassword}
-                  aria-describedby={
-                    errors.confirmPassword
-                      ? "reg-confirm-password-error"
-                      : undefined
-                  }
-                  {...register("confirmPassword")}
-                />
+                <div className="relative">
+                  <Input
+                    id="reg-confirm-password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    className="h-9 bg-background pr-10"
+                    aria-invalid={!!errors.confirmPassword}
+                    aria-describedby={
+                      errors.confirmPassword
+                        ? "reg-confirm-password-error"
+                        : undefined
+                    }
+                    {...register("confirmPassword")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    aria-pressed={showConfirmPassword}
+                    className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </FormField>
+
+              <div className="sm:col-span-2">
+                <PasswordStrength
+                  id="reg-password-strength"
+                  password={watchedPassword}
+                />
+              </div>
             </div>
 
             <Separator />
@@ -400,13 +450,13 @@ export function RegisterUserForm({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
-                  <Label>Roles</Label>
+                  <Label>Role</Label>
                   <p className="text-xs text-muted-foreground">
-                    Select one or more roles authorized for the chosen branch.
+                    Select exactly one role authorized for the chosen branch.
                   </p>
                 </div>
-                <Badge variant="secondary" className="tabular-nums">
-                  {selectedRoles.length} selected
+                <Badge variant="secondary">
+                  {selectedRole ? ROLES[selectedRole].label : "None selected"}
                 </Badge>
               </div>
 
@@ -416,30 +466,32 @@ export function RegisterUserForm({
                 </p>
               ) : (
                 <div
-                  role="group"
-                  aria-label="Assign roles"
+                  role="radiogroup"
+                  aria-label="Assign role"
                   aria-describedby={rolesError ? "reg-roles-error" : undefined}
                   className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
                 >
                   {assignableRoleIds.map((roleId) => {
                     const role = ROLES[roleId];
-                    const checkboxId = `reg-role-${roleId}`;
-                    const checked = selectedRoles.includes(roleId);
+                    const radioId = `reg-role-${roleId}`;
+                    const checked = selectedRole === roleId;
 
                     return (
                       <div
                         key={roleId}
                         className="flex items-center gap-2.5 rounded-lg border bg-muted/20 px-3 py-2.5"
                       >
-                        <Checkbox
-                          id={checkboxId}
+                        <input
+                          id={radioId}
+                          type="radio"
+                          name="reg-role"
+                          value={roleId}
                           checked={checked}
-                          onCheckedChange={(value) =>
-                            toggleRole(roleId, value === true)
-                          }
+                          onChange={() => selectRole(roleId)}
+                          className="size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
                         />
                         <Label
-                          htmlFor={checkboxId}
+                          htmlFor={radioId}
                           className="cursor-pointer text-sm font-normal leading-snug"
                         >
                           {role.label}
@@ -471,13 +523,25 @@ export function RegisterUserForm({
             ) : null}
 
             {successMessage ? (
-              <p
+              <div
                 role="status"
-                className="flex items-center gap-2 rounded-lg border border-success/20 bg-success/10 px-3 py-2 text-sm text-success"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/20 bg-success/10 px-3 py-2 text-sm text-success"
               >
-                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                {successMessage}
-              </p>
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                  {successMessage}
+                </span>
+                <Link
+                  href="/settings/users"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "h-8 border-success/30 bg-background text-foreground hover:bg-accent",
+                  )}
+                >
+                  View Users
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </div>
             ) : null}
 
             <div className="flex justify-end gap-2 pt-2">

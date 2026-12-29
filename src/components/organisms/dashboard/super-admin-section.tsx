@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/atoms/badge";
-import { Button, buttonVariants } from "@/components/atoms/button";
+import { buttonVariants } from "@/components/atoms/button";
 import {
   Card,
   CardContent,
@@ -191,21 +191,16 @@ export function SuperAdminSection({
               <span>Manage Users</span>
             </Link>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled
-              className="h-auto min-h-10 flex-col items-start gap-0.5 px-3 py-2 text-left"
+            <Link
+              href="/settings/branches"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-auto min-h-10 justify-start gap-2 px-3 py-2 text-left",
+              )}
             >
-              <span className="flex items-center gap-2">
-                <Building2 className="size-4 shrink-0" aria-hidden="true" />
-                <span>Manage Schools / Branches</span>
-              </span>
-              <span className="pl-6 text-[10px] font-normal text-muted-foreground">
-                Route pending
-              </span>
-            </Button>
+              <Building2 className="size-4 shrink-0" aria-hidden="true" />
+              <span>Manage Schools / Branches</span>
+            </Link>
 
             <Link
               href="/reports"
@@ -219,7 +214,7 @@ export function SuperAdminSection({
             </Link>
 
             <Link
-              href="/settings"
+              href="/settings/organization"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
                 "h-auto min-h-10 justify-start gap-2 px-3 py-2 text-left",

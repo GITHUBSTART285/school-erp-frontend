@@ -1,11 +1,16 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { Card, CardContent, CardHeader } from "@/components/atoms/card";
 import { Separator } from "@/components/atoms/separator";
 import { Skeleton } from "@/components/atoms/skeleton";
+import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { AdmissionDetail } from "@/components/organisms/admissions/admission-detail";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { getCurrentUser } from "@/lib/auth-session";
+import { canAccessRoute } from "@/lib/rbac";
 import { getAdmissionById } from "@/services/admissions/admissions.queries";
 
 export const metadata: Metadata = {
@@ -15,6 +20,24 @@ export const metadata: Metadata = {
 type Params = Promise<{ id: string }>;
 
 async function AdmissionDetailContent({ params }: { params: Params }) {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  if (!canAccessRoute(user, "/admissions")) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Admissions access restricted"
+          description="Only Super / Group Admin accounts can access Admissions until module permissions are confirmed."
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
   const { id } = await params;
   const enquiry = await getAdmissionById(id);
 

@@ -6,15 +6,12 @@ export const roleIdSchema = z.enum(ROLE_IDS, {
 });
 
 /**
- * Validates multi-role assignments without imposing unapproved role hierarchy rules.
+ * Enforces the approved single-role-per-user policy:
+ * each user must have exactly one assigned role.
  */
 export const userRolesSchema = z
   .array(roleIdSchema)
-  .min(1, "Assign at least one role.")
-  .refine(
-    (roles) => new Set(roles).size === roles.length,
-    "Duplicate roles are not allowed.",
-  );
+  .length(1, "Select exactly one role.");
 
 export const branchRefSchema = z.object({
   id: z.string().trim().min(1, "Branch ID is required."),

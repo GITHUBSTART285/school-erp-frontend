@@ -1,9 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
+import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { StudentRegisters } from "@/components/organisms/students/student-registers";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
+import { getCurrentUser } from "@/lib/auth-session";
+import { canAccessRoute, hasRole } from "@/lib/rbac";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import { getStudentRegisters } from "@/services/students/students.queries";
 import type { StudentRegisterRow } from "@/services/students/students.service";
@@ -14,6 +20,45 @@ export const metadata: Metadata = {
 };
 
 async function RegistersContent() {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  if (!canAccessRoute(user, "/students/registers")) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Student registers restricted"
+          description="You do not have permission to view student statutory registers."
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
+  const isGlobalOrRegional =
+    hasRole(user, "SUPER_GROUP_ADMIN") || hasRole(user, "CITY_REGIONAL_HEAD");
+  const scopedBranch =
+    !isGlobalOrRegional &&
+    user.branchId &&
+    DEMO_BRANCHES.includes(user.branchId as StudentBranch)
+      ? (user.branchId as StudentBranch)
+      : undefined;
+
+  if (scopedBranch) {
+    const scopedRows = await getStudentRegisters(scopedBranch);
+    const registersByBranch = { all: scopedRows } as Record<
+      "all" | StudentBranch,
+      StudentRegisterRow[]
+    >;
+    DEMO_BRANCHES.forEach((branch) => {
+      registersByBranch[branch] = branch === scopedBranch ? scopedRows : [];
+    });
+    return <StudentRegisters registersByBranch={registersByBranch} />;
+  }
+
   const [all, ...branchRows] = await Promise.all([
     getStudentRegisters(),
     ...DEMO_BRANCHES.map((branch) => getStudentRegisters(branch)),

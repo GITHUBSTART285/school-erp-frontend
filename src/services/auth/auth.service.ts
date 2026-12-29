@@ -8,19 +8,18 @@ import type {
   LoginValues,
   ResetPasswordValues,
 } from "@/schemas/auth/auth.schema";
+import type {
+  AuthLoginResult,
+  AuthMessageResult,
+} from "@/types/auth/auth.types";
 import type { ApiResponse } from "@/types/api";
 import type { AuthUser } from "@/types/rbac/rbac.types";
 
+export type LoginResult = AuthLoginResult;
+export type { AuthMessageResult };
+
 const BACKEND_NOT_CONNECTED_MESSAGE =
   "Authentication service is not connected yet. Please try again once the backend is available.";
-
-export type LoginResult =
-  | { ok: true; user: AuthUser }
-  | { ok: false; message: string };
-
-export type AuthMessageResult =
-  | { ok: true; message: string }
-  | { ok: false; message: string };
 
 function isBackendConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_API_URL?.trim());

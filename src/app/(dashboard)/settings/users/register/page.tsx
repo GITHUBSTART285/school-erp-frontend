@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import {
   Breadcrumb,
@@ -12,8 +14,10 @@ import {
 } from "@/components/atoms/breadcrumb";
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
+import { SettingsSubnav } from "@/components/molecules/settings-subnav";
 import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { RegisterUserForm } from "@/components/organisms/users/register-user-form";
+import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
 import { canRegisterUsers, getRegisterableBranches } from "@/lib/rbac";
 import { getAvailableBranches } from "@/services/users/user-registration.service";
@@ -23,20 +27,21 @@ export const metadata: Metadata = {
 };
 
 async function RegisterUserContent() {
+  await connection();
   const user = await getCurrentUser();
 
-  if (!user || !canRegisterUsers(user)) {
+  if (!user) {
+    redirect("/login");
+  }
+
+  if (!canRegisterUsers(user)) {
     return (
       <div className="space-y-component py-4">
         <UnauthorizedState
           title="Registration access restricted"
-          description={
-            user
-              ? "Only Super / Group Admin accounts can register users and assign roles."
-              : "Please sign in with an authorized Super / Group Admin account to register users."
-          }
-          backHref="/dashboard"
-          backLabel="Back to Dashboard"
+          description="Only Super / Group Admin accounts can register users and assign roles."
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
         />
       </div>
     );
@@ -62,6 +67,12 @@ async function RegisterUserContent() {
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
+            <BreadcrumbLink render={<Link href="/settings/users" />}>
+              Users
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
             <BreadcrumbPage>Register User</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
@@ -75,6 +86,8 @@ async function RegisterUserContent() {
           Create a new ERP account with authorized roles and branch scope.
         </p>
       </div>
+
+      <SettingsSubnav />
 
       <RegisterUserForm
         currentUser={user}

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
 import {
+  DEV_SESSION_TTL_MS,
   createDevSession,
   deleteDevSession,
   getDevUserBySessionToken,
@@ -21,6 +22,17 @@ export async function getDevSessionUser(): Promise<AuthUser | null> {
   return getDevUserBySessionToken(token);
 }
 
+/**
+ * Server-only helper returning the current dev session cookie value so session
+ * management can flag `isCurrent` and prevent accidental self-revocation.
+ * Never pass this value to Client Components.
+ */
+export async function getDevSessionToken(): Promise<string | undefined> {
+  if (!isDevAuthEnabled()) return undefined;
+  const cookieStore = await cookies();
+  return cookieStore.get(DEV_SESSION_COOKIE)?.value;
+}
+
 export async function startDevSession(userId: string): Promise<void> {
   if (!isDevAuthEnabled()) return;
   const token = createDevSession(userId);
@@ -31,6 +43,7 @@ export async function startDevSession(userId: string): Promise<void> {
     sameSite: "lax",
     path: "/",
     secure: false,
+    maxAge: Math.floor(DEV_SESSION_TTL_MS / 1000),
   });
 }
 

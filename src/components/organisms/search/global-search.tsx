@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 
+import { useCurrentUser } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { searchMenus } from "@/services/search/search.service";
 import type { SearchResultItem } from "@/types/search/search.types";
@@ -14,6 +15,7 @@ type GlobalSearchProps = {
 
 export function GlobalSearch({ className }: GlobalSearchProps) {
   const router = useRouter();
+  const user = useCurrentUser();
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -22,7 +24,7 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const results = useMemo(() => searchMenus(query), [query]);
+  const results = useMemo(() => searchMenus(query, user), [query, user]);
   const safeActiveIndex =
     results.length > 0 ? Math.min(activeIndex, results.length - 1) : -1;
 

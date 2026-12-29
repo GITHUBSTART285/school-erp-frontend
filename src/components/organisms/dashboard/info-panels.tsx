@@ -1,5 +1,6 @@
 
 import { Fragment } from "react";
+import Link from "next/link";
 import {
   Bell,
   CalendarCheck,
@@ -35,9 +36,9 @@ export function RecentActivity({ items }: { items: Activity[] }) {
             Latest school updates and activities.
           </p>
         </div>
-        <a href="/reports" className="shrink-0 text-xs font-semibold text-link hover:text-link-hover hover:underline">
-          All Logs â†’
-        </a>
+        <Link href="/reports" className="shrink-0 text-xs font-semibold text-link hover:text-link-hover hover:underline">
+          All Logs →
+        </Link>
       </div>
 
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-2 [scrollbar-gutter:stable]">
@@ -93,9 +94,9 @@ export function NeedsAttention({ items }: { items: AttentionItem[] }) {
               {item.count}
             </span>
             <span className="flex-1 text-sm">{item.text}</span>
-            <a href="#" className="text-sm font-semibold text-link underline-offset-2 hover:text-link-hover hover:underline">
-              Review
-            </a>
+            <span className="text-xs font-medium text-muted-foreground">
+              Pending
+            </span>
           </li>
         ))}
       </ul>

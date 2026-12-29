@@ -13,7 +13,7 @@ import {
   forgotPasswordSchema,
   type ForgotPasswordValues,
 } from "@/schemas/auth/auth.schema";
-import { authService } from "@/services/auth/auth.service";
+import { forgotPasswordAction } from "@/app/(auth)/actions";
 
 export function ForgotPasswordForm() {
   const [pending, startTransition] = useTransition();
@@ -39,7 +39,7 @@ export function ForgotPasswordForm() {
 
     startTransition(async () => {
       try {
-        const res = await authService.forgotPassword(values);
+        const res = await forgotPasswordAction(values);
         if (res.ok) {
           setSuccessMessage(res.message);
           reset();

@@ -15,7 +15,7 @@ import {
   resetPasswordSchema,
   type ResetPasswordValues,
 } from "@/schemas/auth/auth.schema";
-import { authService } from "@/services/auth/auth.service";
+import { resetPasswordAction } from "@/app/(auth)/actions";
 
 export function ResetPasswordForm({ token }: { token?: string | null }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -45,7 +45,7 @@ export function ResetPasswordForm({ token }: { token?: string | null }) {
 
     startTransition(async () => {
       try {
-        const res = await authService.resetPassword(normalizedToken, values);
+        const res = await resetPasswordAction(normalizedToken, values);
         if (res.ok) {
           setSuccessMessage(res.message);
           reset();

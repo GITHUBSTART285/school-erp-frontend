@@ -18,12 +18,13 @@ import type {
  * Fails closed: returns an empty set when `user` is null or has no roles.
  */
 export function getUserPermissions(user: AuthUser | null): ReadonlySet<PermissionId> {
-  if (!user || user.roles.length === 0) {
+  if (!user || !Array.isArray(user.roles) || user.roles.length === 0) {
     return new Set();
   }
 
   const effective = new Set<PermissionId>();
-  for (const roleId of user.roles) {
+  const roles = user.roles as readonly RoleId[];
+  for (const roleId of roles) {
     if (roleId === "SUPER_GROUP_ADMIN") {
       for (const permission of ALL_PERMISSIONS) {
         effective.add(permission);
@@ -41,7 +42,7 @@ export function getUserPermissions(user: AuthUser | null): ReadonlySet<Permissio
 }
 
 export function hasRole(user: AuthUser | null, role: RoleId): boolean {
-  if (!user) return false;
+  if (!user || !Array.isArray(user.roles)) return false;
   return user.roles.includes(role);
 }
 
@@ -186,4 +187,97 @@ export function canAssignRolesInBranch(
     getAssignableRolesForBranch(user, targetBranchId, branches),
   );
   return rolesToAssign.every((roleId) => allowed.has(roleId));
+}
+
+function normalizeRoutePath(href: string): string {
+  const withoutQuery = href.split(/[?#]/)[0] ?? "";
+  if (!withoutQuery || withoutQuery === "/") return "/";
+  return withoutQuery.endsWith("/")
+    ? withoutQuery.slice(0, -1)
+    : withoutQuery;
+}
+
+const STUDENTS_DIRECTORY_PERMISSIONS = [
+  PERMISSIONS.STUDENTS_FULL_ACCESS,
+  PERMISSIONS.STUDENTS_MANAGE,
+  PERMISSIONS.STUDENTS_VIEW,
+  PERMISSIONS.STUDENTS_APPROVE_TRANSFER,
+  PERMISSIONS.STUDENTS_CLEARANCE,
+  PERMISSIONS.STUDENTS_ASSIGNED_CLASSES,
+] as const;
+
+const STUDENTS_REGISTERS_PERMISSIONS = [
+  PERMISSIONS.STUDENTS_FULL_ACCESS,
+  PERMISSIONS.STUDENTS_MANAGE,
+  PERMISSIONS.STUDENTS_VIEW,
+  PERMISSIONS.STUDENTS_APPROVE_TRANSFER,
+] as const;
+
+const PARENTS_ACCESS_PERMISSIONS = [
+  PERMISSIONS.STUDENTS_LINKED_CHILD,
+  PERMISSIONS.STUDENTS_MANAGE,
+  PERMISSIONS.STUDENTS_APPROVE_TRANSFER,
+  PERMISSIONS.STUDENTS_VIEW,
+] as const;
+
+/**
+ * Single source of truth for route-level access control across sidebar navigation,
+ * global search filtering, and Server Component page guards.
+ *
+ * Strict fail-closed policy:
+ * - Unauthenticated users or users with no roles are denied.
+ * - `SUPER_GROUP_ADMIN` can access all routes.
+ * - Undocumented modules are restricted strictly to `SUPER_GROUP_ADMIN` until
+ *   explicit permissions are confirmed (except existing role placeholder homes
+ *   `/hr`, `/library`, and `/transport`).
+ */
+export function canAccessRoute(user: AuthUser | null, href: string): boolean {
+  if (!user || user.roles.length === 0) return false;
+  if (hasRole(user, "SUPER_GROUP_ADMIN")) return true;
+
+  const path = normalizeRoutePath(href);
+
+  if (path === "/workspace") {
+    return true;
+  }
+
+  if (path === "/dashboard" || path.startsWith("/dashboard/")) {
+    return false;
+  }
+
+  if (
+    path === "/settings/users" ||
+    path.startsWith("/settings/users/")
+  ) {
+    return canRegisterUsers(user);
+  }
+
+  if (
+    path === "/students/registers" ||
+    path.startsWith("/students/registers/")
+  ) {
+    return hasAnyPermission(user, STUDENTS_REGISTERS_PERMISSIONS);
+  }
+
+  if (path === "/students" || path.startsWith("/students/")) {
+    return hasAnyPermission(user, STUDENTS_DIRECTORY_PERMISSIONS);
+  }
+
+  if (path === "/parents" || path.startsWith("/parents/")) {
+    return hasAnyPermission(user, PARENTS_ACCESS_PERMISSIONS);
+  }
+
+  if (path === "/hr" || path.startsWith("/hr/")) {
+    return hasRole(user, "HR_MANAGER");
+  }
+
+  if (path === "/library" || path.startsWith("/library/")) {
+    return hasRole(user, "LIBRARIAN");
+  }
+
+  if (path === "/transport" || path.startsWith("/transport/")) {
+    return hasRole(user, "TRANSPORT_MANAGER");
+  }
+
+  return false;
 }
