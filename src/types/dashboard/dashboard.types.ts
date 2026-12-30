@@ -60,12 +60,15 @@ export type FeeTrendData = {
 };
 
 // City / Branch comparison
+// Metric values are nullable so real organization branches never display fabricated numbers.
 export type BranchComparison = {
   branchId: string;
   branchName: string;
-  students: number;
-  attendance: number;
-  feeCollection: number;
+  branchCode?: string;
+  isActive?: boolean;
+  students: number | null;
+  attendance: number | null;
+  feeCollection: number | null;
 };
 
 // Admission conversion funnel

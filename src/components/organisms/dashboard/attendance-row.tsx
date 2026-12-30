@@ -28,9 +28,14 @@ export function AttendanceRow({
     <>
       <article className={card}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Student Attendance Â· Today</h2>
+          <h2 className="text-sm font-semibold">
+            Student Attendance · Today{" "}
+            <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              (Demo)
+            </span>
+          </h2>
           <Link href="/attendance" className="text-xs font-semibold text-blue-700 dark:text-blue-400">
-            Mark â†’
+            Mark →
           </Link>
         </div>
 

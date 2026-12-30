@@ -2,15 +2,19 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { AlertTriangle } from "lucide-react";
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
 import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { StudentsManager } from "@/components/organisms/students/students-manager";
 import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
-import { canAccessRoute, hasRole } from "@/lib/rbac";
+import { canAccessRoute } from "@/lib/rbac";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
-import { getStudents } from "@/services/students/students.queries";
+import {
+  getStudents,
+  resolveStudentScope,
+} from "@/services/students/students.queries";
 import type { StudentBranch } from "@/types/students/student.types";
 
 export const metadata: Metadata = {
@@ -40,6 +44,41 @@ async function StudentsContent({ searchParams }: { searchParams: SearchParams })
     );
   }
 
+  const scopeRes = resolveStudentScope(user);
+  if (!scopeRes.ok) {
+    if (scopeRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Student service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {scopeRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Students access restricted"
+          description={scopeRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
   const sp = await searchParams;
   const rawPage = sp.page ?? "";
   const page = /^\d+$/.test(rawPage) ? Math.max(1, Number(rawPage)) : 1;
@@ -48,37 +87,68 @@ async function StudentsContent({ searchParams }: { searchParams: SearchParams })
       ? (sp.branch as StudentBranch)
       : undefined;
 
-  const isGlobalOrRegional =
-    hasRole(user, "SUPER_GROUP_ADMIN") || hasRole(user, "CITY_REGIONAL_HEAD");
-  const userBranch =
-    user.branchId && DEMO_BRANCHES.includes(user.branchId as StudentBranch)
-      ? (user.branchId as StudentBranch)
-      : undefined;
-
-  if (!isGlobalOrRegional && userBranch && requestedBranch && requestedBranch !== userBranch) {
+  if (
+    requestedBranch &&
+    !scopeRes.data.allowedBranches.includes(requestedBranch)
+  ) {
     return (
       <div className="space-y-component py-4">
         <UnauthorizedState
           title="Branch access restricted"
-          description="You can only view students belonging to your assigned branch."
+          description="You can only view students belonging to your authorized branches."
           backHref="/students"
-          backLabel="View your branch students"
+          backLabel="View your authorized students"
         />
       </div>
     );
   }
 
-  const branch = !isGlobalOrRegional && userBranch ? userBranch : requestedBranch;
+  const dataRes = await getStudents(
+    {
+      q: (sp.q ?? "").slice(0, 100),
+      className: sp.class && sp.class !== "all" ? sp.class : undefined,
+      branch: requestedBranch,
+      page,
+      pageSize: PAGE_SIZE,
+    },
+    scopeRes.data,
+  );
 
-  const data = await getStudents({
-    q: (sp.q ?? "").slice(0, 100),
-    className: sp.class && sp.class !== "all" ? sp.class : undefined,
-    branch,
-    page,
-    pageSize: PAGE_SIZE,
-  });
+  if (!dataRes.ok) {
+    if (dataRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Student service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {dataRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Branch access restricted"
+          description={dataRes.message}
+          backHref="/students"
+          backLabel="View your authorized students"
+        />
+      </div>
+    );
+  }
 
-  return <StudentsManager data={data} />;
+  return <StudentsManager data={dataRes.data} />;
 }
 
 function TableSkeleton() {

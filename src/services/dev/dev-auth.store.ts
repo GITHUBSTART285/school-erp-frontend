@@ -28,7 +28,10 @@ type StoredDevUser = {
   roles: RoleId[];
   organizationId?: string | null;
   authorizedBranchIds: string[];
+  assignedRegionIds?: string[];
   branchId: string | null;
+  studentId?: string | null;
+  linkedStudentIds?: string[];
   isActive: boolean;
   createdAt: string;
 };
@@ -51,7 +54,10 @@ export type DevUserPublic = {
   roles: RoleId[];
   organizationId?: string | null;
   authorizedBranchIds: string[];
+  assignedRegionIds?: string[];
   branchId: string | null;
+  studentId?: string | null;
+  linkedStudentIds?: string[];
   isActive: boolean;
   createdAt: string;
 };
@@ -79,7 +85,58 @@ function verifyPassword(
   return timingSafeEqual(actual, expected);
 }
 
+function normalizeRoleLinks(
+  roles: readonly RoleId[],
+  studentId?: string | null,
+  linkedStudentIds?: readonly string[],
+): { studentId: string | null; linkedStudentIds: string[] } {
+  if (roles.includes("STUDENT")) {
+    const trimmed = typeof studentId === "string" ? studentId.trim() : "";
+    return {
+      studentId: trimmed.length > 0 ? trimmed : null,
+      linkedStudentIds: [],
+    };
+  }
+  if (roles.includes("PARENT_GUARDIAN")) {
+    const deduped = Array.from(
+      new Set(
+        (linkedStudentIds ?? [])
+          .map((id) => (typeof id === "string" ? id.trim() : ""))
+          .filter(Boolean),
+      ),
+    );
+    return {
+      studentId: null,
+      linkedStudentIds: deduped,
+    };
+  }
+  return { studentId: null, linkedStudentIds: [] };
+}
+
+function normalizeAssignedRegionIds(
+  roles: readonly RoleId[],
+  assignedRegionIds?: readonly string[],
+): string[] {
+  if (!roles.includes("CITY_REGIONAL_HEAD")) return [];
+  return Array.from(
+    new Set(
+      (assignedRegionIds ?? [])
+        .map((id) => (typeof id === "string" ? id.trim() : ""))
+        .filter(Boolean),
+    ),
+  );
+}
+
 function toPublicUser(user: StoredDevUser): DevUserPublic {
+  const links = normalizeRoleLinks(
+    user.roles,
+    user.studentId,
+    user.linkedStudentIds,
+  );
+  const assignedRegionIds = normalizeAssignedRegionIds(
+    user.roles,
+    user.assignedRegionIds,
+  );
   return {
     id: user.id,
     fullName: user.fullName,
@@ -89,7 +146,10 @@ function toPublicUser(user: StoredDevUser): DevUserPublic {
     roles: [...user.roles],
     organizationId: user.organizationId ?? DEV_ORGANIZATION_ID,
     authorizedBranchIds: [...user.authorizedBranchIds],
+    assignedRegionIds,
     branchId: user.branchId,
+    studentId: links.studentId,
+    linkedStudentIds: links.linkedStudentIds,
     isActive: user.isActive !== false,
     createdAt: user.createdAt,
   };
@@ -103,16 +163,16 @@ function revokeUserSessions(userId: string): void {
   }
 }
 
-function countActiveSuperAdmins(excludeUserId?: string): number {
-  return users.filter(
-    (item) =>
-      item.id !== excludeUserId &&
-      item.isActive !== false &&
-      item.roles.includes("SUPER_GROUP_ADMIN"),
-  ).length;
-}
-
 function toAuthUser(user: StoredDevUser): AuthUser {
+  const links = normalizeRoleLinks(
+    user.roles,
+    user.studentId,
+    user.linkedStudentIds,
+  );
+  const assignedRegionIds = normalizeAssignedRegionIds(
+    user.roles,
+    user.assignedRegionIds,
+  );
   return {
     id: user.id,
     name: user.fullName,
@@ -120,7 +180,10 @@ function toAuthUser(user: StoredDevUser): AuthUser {
     roles: [...user.roles],
     organizationId: user.organizationId ?? DEV_ORGANIZATION_ID,
     authorizedBranchIds: [...user.authorizedBranchIds],
+    assignedRegionIds,
     branchId: user.branchId,
+    studentId: links.studentId,
+    linkedStudentIds: links.linkedStudentIds,
   };
 }
 
@@ -161,9 +224,22 @@ export function hasDevSuperAdmin(): boolean {
   return users.some(isValidActiveSuperAdmin);
 }
 
+export type DevStoreErrorCode =
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "VALIDATION"
+  | "UNAVAILABLE";
+
 export type CreateDevUserResult =
   | { ok: true; user: DevUserPublic }
-  | { ok: false; message: string; fieldErrors?: Record<string, string> };
+  | {
+      ok: false;
+      code?: DevStoreErrorCode;
+      message: string;
+      fieldErrors?: Record<string, string>;
+    };
 
 export function createDevSuperAdmin(input: {
   fullName: string;
@@ -231,6 +307,9 @@ export function registerDevUser(input: {
   password: string;
   roles: readonly RoleId[];
   branchId: string;
+  assignedRegionIds?: readonly string[];
+  studentId?: string | null;
+  linkedStudentIds?: readonly string[];
 }): CreateDevUserResult {
   if (!isDevAuthEnabled()) {
     return {
@@ -266,6 +345,26 @@ export function registerDevUser(input: {
     };
   }
 
+  const links = normalizeRoleLinks(
+    input.roles,
+    input.studentId,
+    input.linkedStudentIds,
+  );
+  if (
+    links.studentId &&
+    input.roles.includes("STUDENT") &&
+    hasActiveStudentAccountLink(links.studentId, DEV_ORGANIZATION_ID)
+  ) {
+    return {
+      ok: false,
+      code: "CONFLICT",
+      message: "Another active student account is already linked to this student.",
+      fieldErrors: {
+        studentId: "This student already has an active login account.",
+      },
+    };
+  }
+
   const salt = randomBytes(16).toString("hex");
   const isSuperAdmin = input.roles.includes("SUPER_GROUP_ADMIN");
   const record: StoredDevUser = {
@@ -279,7 +378,13 @@ export function registerDevUser(input: {
     roles: [...input.roles],
     organizationId: DEV_ORGANIZATION_ID,
     authorizedBranchIds: isSuperAdmin ? [input.branchId] : [],
+    assignedRegionIds: normalizeAssignedRegionIds(
+      input.roles,
+      input.assignedRegionIds,
+    ),
     branchId: input.branchId,
+    studentId: links.studentId,
+    linkedStudentIds: links.linkedStudentIds,
     isActive: true,
     createdAt: new Date().toISOString(),
   };
@@ -461,14 +566,212 @@ export function revokeDevSessionById(
   return { ok: true };
 }
 
-export function listDevUsers(): DevUserPublic[] {
-  if (!isDevAuthEnabled()) return [];
-  return users.map(toPublicUser);
+function normalizeOrgId(
+  organizationId: string | null | undefined,
+): string | null {
+  if (typeof organizationId !== "string") return null;
+  const trimmed = organizationId.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
-export function getDevUserById(id: string): DevUserPublic | null {
+function belongsToOrg(
+  user: StoredDevUser,
+  organizationId: string,
+): boolean {
+  return (user.organizationId ?? "").trim() === organizationId;
+}
+
+export function hasActiveStudentAccountLink(
+  studentId: string,
+  organizationId: string | null | undefined,
+  excludeUserId?: string,
+): boolean {
+  if (!isDevAuthEnabled()) return false;
+  const orgId = normalizeOrgId(organizationId);
+  const trimmed = studentId.trim();
+  if (!orgId || !trimmed) return false;
+  return users.some(
+    (item) =>
+      item.id !== excludeUserId &&
+      belongsToOrg(item, orgId) &&
+      item.isActive !== false &&
+      item.roles.includes("STUDENT") &&
+      (item.studentId ?? "").trim() === trimmed,
+  );
+}
+
+export type ActiveStudentAccountLink = {
+  id: string;
+  branchId: string | null;
+};
+
+export type ActiveStudentAccountLinksResult =
+  | { ok: true; links: ActiveStudentAccountLink[] }
+  | { ok: false; code: DevStoreErrorCode; message: string };
+
+export type SyncStudentAccountBranchResult =
+  | { ok: true; updatedUserId: string | null }
+  | { ok: false; code: DevStoreErrorCode; message: string };
+
+function findActiveStudentUserIndices(
+  studentId: string,
+  organizationId: string,
+): number[] {
+  const trimmed = studentId.trim();
+  if (!trimmed) return [];
+  const matches: number[] = [];
+  for (let i = 0; i < users.length; i += 1) {
+    const item = users[i];
+    if (
+      belongsToOrg(item, organizationId) &&
+      item.isActive !== false &&
+      item.roles.includes("STUDENT") &&
+      (item.studentId ?? "").trim() === trimmed
+    ) {
+      matches.push(i);
+    }
+  }
+  return matches;
+}
+
+export function getActiveStudentAccountLinks(
+  studentId: string,
+  organizationId: string | null | undefined,
+): ActiveStudentAccountLinksResult {
+  if (!isDevAuthEnabled()) {
+    return {
+      ok: false,
+      code: "UNAVAILABLE",
+      message: "User account store is not connected yet.",
+    };
+  }
+  const orgId = normalizeOrgId(organizationId);
+  if (!orgId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
+    };
+  }
+  const indices = findActiveStudentUserIndices(studentId, orgId);
+  return {
+    ok: true,
+    links: indices.map((idx) => ({
+      id: users[idx].id,
+      branchId: users[idx].branchId,
+    })),
+  };
+}
+
+export function syncDevStudentAccountBranch(
+  studentId: string,
+  targetBranchId: string,
+  organizationId: string | null | undefined,
+): SyncStudentAccountBranchResult {
+  if (!isDevAuthEnabled()) {
+    return {
+      ok: false,
+      code: "UNAVAILABLE",
+      message: "User account store is not connected yet.",
+    };
+  }
+  const orgId = normalizeOrgId(organizationId);
+  if (!orgId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
+    };
+  }
+  const trimmedBranch = targetBranchId.trim();
+  if (!trimmedBranch) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      message: "Target branch is required.",
+    };
+  }
+  const indices = findActiveStudentUserIndices(studentId, orgId);
+  if (indices.length === 0) {
+    return { ok: true, updatedUserId: null };
+  }
+  if (indices.length > 1) {
+    return {
+      ok: false,
+      code: "CONFLICT",
+      message:
+        "Multiple active student accounts are linked to this student. Resolve duplicates before transferring.",
+    };
+  }
+  const idx = indices[0];
+  users[idx] = {
+    ...users[idx],
+    branchId: trimmedBranch,
+  };
+  return { ok: true, updatedUserId: users[idx].id };
+}
+
+export type DeactivateStudentAccountResult =
+  | { ok: true; deactivatedUserId: string | null }
+  | { ok: false; code: DevStoreErrorCode; message: string };
+
+export function deactivateDevStudentAccount(
+  studentId: string,
+  organizationId: string | null | undefined,
+): DeactivateStudentAccountResult {
+  if (!isDevAuthEnabled()) {
+    return {
+      ok: false,
+      code: "UNAVAILABLE",
+      message: "User account store is not connected yet.",
+    };
+  }
+  const orgId = normalizeOrgId(organizationId);
+  if (!orgId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
+    };
+  }
+  const indices = findActiveStudentUserIndices(studentId, orgId);
+  if (indices.length === 0) {
+    return { ok: true, deactivatedUserId: null };
+  }
+  if (indices.length > 1) {
+    return {
+      ok: false,
+      code: "CONFLICT",
+      message:
+        "Multiple active student accounts are linked to this student. Resolve duplicates before archiving.",
+    };
+  }
+  const idx = indices[0];
+  users[idx] = {
+    ...users[idx],
+    isActive: false,
+  };
+  revokeUserSessions(users[idx].id);
+  return { ok: true, deactivatedUserId: users[idx].id };
+}
+
+export function listDevUsers(
+  organizationId: string | null | undefined,
+): DevUserPublic[] {
+  if (!isDevAuthEnabled()) return [];
+  const orgId = normalizeOrgId(organizationId);
+  if (!orgId) return [];
+  return users.filter((item) => belongsToOrg(item, orgId)).map(toPublicUser);
+}
+
+export function getDevUserById(
+  id: string,
+  organizationId: string | null | undefined,
+): DevUserPublic | null {
   if (!isDevAuthEnabled()) return null;
-  const found = users.find((item) => item.id === id);
+  const orgId = normalizeOrgId(organizationId);
+  if (!orgId) return null;
+  const found = users.find((item) => item.id === id && belongsToOrg(item, orgId));
   return found ? toPublicUser(found) : null;
 }
 
@@ -481,23 +784,40 @@ export function updateDevUser(
     loginId: string;
     roles: readonly RoleId[];
     branchId: string;
+    assignedRegionIds?: readonly string[];
+    studentId?: string | null;
+    linkedStudentIds?: readonly string[];
   },
+  organizationId: string | null | undefined,
 ): CreateDevUserResult {
   if (!isDevAuthEnabled()) {
     return {
       ok: false,
+      code: "UNAVAILABLE",
       message: "User management service is not connected yet.",
     };
   }
 
-  const index = users.findIndex((item) => item.id === id);
+  const orgId = normalizeOrgId(organizationId);
+  if (!orgId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
+    };
+  }
+
+  const index = users.findIndex(
+    (item) => item.id === id && belongsToOrg(item, orgId),
+  );
   if (index === -1) {
-    return { ok: false, message: "User not found." };
+    return { ok: false, code: "NOT_FOUND", message: "User not found." };
   }
 
   if (input.roles.length !== 1) {
     return {
       ok: false,
+      code: "VALIDATION",
       message: "Assign exactly one role to each user.",
       fieldErrors: { roles: "Select exactly one role." },
     };
@@ -514,6 +834,7 @@ export function updateDevUser(
   ) {
     return {
       ok: false,
+      code: "CONFLICT",
       message: "An account with this email address already exists.",
       fieldErrors: { email: "This email address is already registered." },
     };
@@ -527,6 +848,7 @@ export function updateDevUser(
   ) {
     return {
       ok: false,
+      code: "CONFLICT",
       message: "An account with this Login ID already exists.",
       fieldErrors: { loginId: "This Login ID is already registered." },
     };
@@ -538,13 +860,42 @@ export function updateDevUser(
     wasSuperAdmin &&
     !isNowSuperAdmin &&
     current.isActive !== false &&
-    countActiveSuperAdmins(id) === 0
+    users.filter(
+      (item) =>
+        item.id !== id &&
+        belongsToOrg(item, orgId) &&
+        item.isActive !== false &&
+        item.roles.includes("SUPER_GROUP_ADMIN"),
+    ).length === 0
   ) {
     return {
       ok: false,
+      code: "FORBIDDEN",
       message: "Cannot remove Super / Group Admin from the last active administrator.",
       fieldErrors: {
         roles: "Keep at least one active Super / Group Admin account.",
+      },
+    };
+  }
+
+  const nextLinks = normalizeRoleLinks(
+    input.roles,
+    input.studentId !== undefined ? input.studentId : current.studentId,
+    input.linkedStudentIds !== undefined
+      ? input.linkedStudentIds
+      : current.linkedStudentIds,
+  );
+  if (
+    nextLinks.studentId &&
+    input.roles.includes("STUDENT") &&
+    hasActiveStudentAccountLink(nextLinks.studentId, orgId, id)
+  ) {
+    return {
+      ok: false,
+      code: "CONFLICT",
+      message: "Another active student account is already linked to this student.",
+      fieldErrors: {
+        studentId: "This student already has an active login account.",
       },
     };
   }
@@ -559,7 +910,15 @@ export function updateDevUser(
     authorizedBranchIds: isNowSuperAdmin
       ? Array.from(new Set([...current.authorizedBranchIds, input.branchId]))
       : [],
+    assignedRegionIds: normalizeAssignedRegionIds(
+      input.roles,
+      input.assignedRegionIds !== undefined
+        ? input.assignedRegionIds
+        : current.assignedRegionIds,
+    ),
     branchId: input.branchId,
+    studentId: nextLinks.studentId,
+    linkedStudentIds: nextLinks.linkedStudentIds,
   };
 
   return { ok: true, user: toPublicUser(users[index]) };
@@ -568,17 +927,32 @@ export function updateDevUser(
 export function resetDevUserPassword(
   id: string,
   newPassword: string,
-): { ok: true } | { ok: false; message: string } {
+  organizationId: string | null | undefined,
+):
+  | { ok: true }
+  | { ok: false; code?: DevStoreErrorCode; message: string } {
   if (!isDevAuthEnabled()) {
     return {
       ok: false,
+      code: "UNAVAILABLE",
       message: "User management service is not connected yet.",
     };
   }
 
-  const index = users.findIndex((item) => item.id === id);
+  const orgId = normalizeOrgId(organizationId);
+  if (!orgId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
+    };
+  }
+
+  const index = users.findIndex(
+    (item) => item.id === id && belongsToOrg(item, orgId),
+  );
   if (index === -1) {
-    return { ok: false, message: "User not found." };
+    return { ok: false, code: "NOT_FOUND", message: "User not found." };
   }
 
   const salt = randomBytes(16).toString("hex");
@@ -594,28 +968,60 @@ export function resetDevUserPassword(
 export function setDevUserActive(
   id: string,
   isActive: boolean,
+  organizationId: string | null | undefined,
 ): CreateDevUserResult {
   if (!isDevAuthEnabled()) {
     return {
       ok: false,
+      code: "UNAVAILABLE",
       message: "User management service is not connected yet.",
     };
   }
 
-  const index = users.findIndex((item) => item.id === id);
+  const orgId = normalizeOrgId(organizationId);
+  if (!orgId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
+    };
+  }
+
+  const index = users.findIndex(
+    (item) => item.id === id && belongsToOrg(item, orgId),
+  );
   if (index === -1) {
-    return { ok: false, message: "User not found." };
+    return { ok: false, code: "NOT_FOUND", message: "User not found." };
   }
 
   const current = users[index];
   if (
-    !isActive &&
-    current.roles.includes("SUPER_GROUP_ADMIN") &&
-    current.isActive !== false &&
-    countActiveSuperAdmins(id) === 0
+    isActive &&
+    current.roles.includes("STUDENT") &&
+    (current.studentId ?? "").trim().length > 0 &&
+    hasActiveStudentAccountLink(current.studentId ?? "", orgId, id)
   ) {
     return {
       ok: false,
+      code: "CONFLICT",
+      message: "Another active student account is already linked to this student.",
+    };
+  }
+  if (
+    !isActive &&
+    current.roles.includes("SUPER_GROUP_ADMIN") &&
+    current.isActive !== false &&
+    users.filter(
+      (item) =>
+        item.id !== id &&
+        belongsToOrg(item, orgId) &&
+        item.isActive !== false &&
+        item.roles.includes("SUPER_GROUP_ADMIN"),
+    ).length === 0
+  ) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
       message: "Cannot deactivate the last active Super / Group Admin account.",
     };
   }

@@ -38,6 +38,9 @@ export async function submitUserRegistration(
     password: input.password,
     roles: input.roles,
     branchId: input.branchId,
+    assignedRegionIds: input.assignedRegionIds,
+    studentId: input.studentId,
+    linkedStudentIds: input.linkedStudentIds,
   });
 
   if (!result.ok) {

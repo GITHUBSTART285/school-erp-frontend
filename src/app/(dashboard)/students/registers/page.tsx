@@ -3,15 +3,20 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { AlertTriangle } from "lucide-react";
+
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
 import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { StudentRegisters } from "@/components/organisms/students/student-registers";
 import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
-import { canAccessRoute, hasRole } from "@/lib/rbac";
+import { canAccessRoute } from "@/lib/rbac";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
-import { getStudentRegisters } from "@/services/students/students.queries";
+import {
+  getStudentRegisters,
+  resolveStudentScope,
+} from "@/services/students/students.queries";
 import type { StudentRegisterRow } from "@/services/students/students.service";
 import type { StudentBranch } from "@/types/students/student.types";
 
@@ -38,38 +43,89 @@ async function RegistersContent() {
     );
   }
 
-  const isGlobalOrRegional =
-    hasRole(user, "SUPER_GROUP_ADMIN") || hasRole(user, "CITY_REGIONAL_HEAD");
-  const scopedBranch =
-    !isGlobalOrRegional &&
-    user.branchId &&
-    DEMO_BRANCHES.includes(user.branchId as StudentBranch)
-      ? (user.branchId as StudentBranch)
-      : undefined;
-
-  if (scopedBranch) {
-    const scopedRows = await getStudentRegisters(scopedBranch);
-    const registersByBranch = { all: scopedRows } as Record<
-      "all" | StudentBranch,
-      StudentRegisterRow[]
-    >;
-    DEMO_BRANCHES.forEach((branch) => {
-      registersByBranch[branch] = branch === scopedBranch ? scopedRows : [];
-    });
-    return <StudentRegisters registersByBranch={registersByBranch} />;
+  const scopeRes = resolveStudentScope(user);
+  if (!scopeRes.ok) {
+    if (scopeRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Student registers unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {scopeRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Student registers restricted"
+          description={scopeRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
   }
 
-  const [all, ...branchRows] = await Promise.all([
-    getStudentRegisters(),
-    ...DEMO_BRANCHES.map((branch) => getStudentRegisters(branch)),
-  ]);
+  const allowedBranches = scopeRes.data.allowedBranches;
+  const allRes = await getStudentRegisters(undefined, scopeRes.data);
+  if (!allRes.ok) {
+    if (allRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Student registers unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {allRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Student registers restricted"
+          description={allRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
 
-  const registersByBranch = { all } as Record<
+  const branchResults = await Promise.all(
+    allowedBranches.map((branch) => getStudentRegisters(branch, scopeRes.data)),
+  );
+
+  const registersByBranch = { all: allRes.data } as Record<
     "all" | StudentBranch,
     StudentRegisterRow[]
   >;
-  DEMO_BRANCHES.forEach((branch, index) => {
-    registersByBranch[branch] = branchRows[index];
+  DEMO_BRANCHES.forEach((branch) => {
+    const idx = allowedBranches.indexOf(branch);
+    const res = idx >= 0 ? branchResults[idx] : undefined;
+    registersByBranch[branch] = res && res.ok ? res.data : [];
   });
 
   return <StudentRegisters registersByBranch={registersByBranch} />;

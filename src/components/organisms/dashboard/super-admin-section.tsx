@@ -3,11 +3,17 @@
 import Link from "next/link";
 import {
   BarChart3,
+  Briefcase,
   Building2,
+  CalendarCheck,
+  CircleAlert,
+  GraduationCap,
   Settings,
   ShieldCheck,
   UserPlus,
   Users,
+  Wallet,
+  type LucideIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/atoms/badge";
@@ -40,16 +46,47 @@ function OrgMetric({
   label,
   value,
   note,
+  icon: Icon,
+  cardClassName,
+  labelClassName,
+  iconClassName,
 }: {
   label: string;
   value: string;
   note: string;
+  icon?: LucideIcon;
+  cardClassName?: string;
+  labelClassName?: string;
+  iconClassName?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-muted/20 p-3">
-      <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
+    <div
+      className={cn(
+        "min-w-0 rounded-lg border p-3",
+        cardClassName ?? "border-border bg-muted/20",
+      )}
+    >
+      <div className="flex items-start justify-between gap-1.5">
+        <p
+          className={cn(
+            "truncate text-[11px] font-medium uppercase tracking-wide",
+            labelClassName ?? "text-muted-foreground",
+          )}
+        >
+          {label}
+        </p>
+        {Icon ? (
+          <span
+            className={cn(
+              "inline-flex size-6 shrink-0 items-center justify-center rounded-md",
+              iconClassName,
+            )}
+            aria-hidden="true"
+          >
+            <Icon className="size-3.5" />
+          </span>
+        ) : null}
+      </div>
       <p className="mt-1 font-display text-lg font-semibold leading-tight tabular-nums text-foreground">
         {value}
       </p>
@@ -131,36 +168,61 @@ export function SuperAdminSection({
               label="Total Schools"
               value="—"
               note="Backend pending"
+              cardClassName="bg-muted/20 border-border"
             />
             <OrgMetric
               label="Total Students"
               value={findKpiValue(summary, "students")}
               note="Demo data"
+              icon={GraduationCap}
+              cardClassName="bg-blue-100 border-blue-300 dark:bg-blue-500/25 dark:border-blue-400/50"
+              labelClassName="text-blue-800 dark:text-blue-200"
+              iconClassName="bg-blue-200/80 text-blue-800 dark:bg-blue-500/35 dark:text-blue-200"
             />
             <OrgMetric
               label="Total Teachers"
               value={findKpiValue(summary, "teachers")}
               note="Demo data"
+              icon={Users}
+              cardClassName="bg-emerald-100 border-emerald-300 dark:bg-emerald-500/25 dark:border-emerald-400/50"
+              labelClassName="text-emerald-800 dark:text-emerald-200"
+              iconClassName="bg-emerald-200/80 text-emerald-800 dark:bg-emerald-500/35 dark:text-emerald-200"
             />
             <OrgMetric
               label="Total Staff"
               value={findKpiValue(summary, "staff")}
               note="Demo data"
+              icon={Briefcase}
+              cardClassName="bg-cyan-100 border-cyan-300 dark:bg-cyan-500/25 dark:border-cyan-400/50"
+              labelClassName="text-cyan-800 dark:text-cyan-200"
+              iconClassName="bg-cyan-200/80 text-cyan-800 dark:bg-cyan-500/35 dark:text-cyan-200"
             />
             <OrgMetric
               label="Overall Attendance"
               value={`${summary.attendance.percent}%`}
               note="Demo data"
+              icon={CalendarCheck}
+              cardClassName="bg-violet-100 border-violet-300 dark:bg-violet-500/25 dark:border-violet-400/50"
+              labelClassName="text-violet-800 dark:text-violet-200"
+              iconClassName="bg-violet-200/80 text-violet-800 dark:bg-violet-500/35 dark:text-violet-200"
             />
             <OrgMetric
               label="Fee Collection"
               value={formatRupees(summary.fees.collected)}
               note="Demo data"
+              icon={Wallet}
+              cardClassName="bg-orange-100 border-orange-300 dark:bg-orange-500/25 dark:border-orange-400/50"
+              labelClassName="text-orange-800 dark:text-orange-200"
+              iconClassName="bg-orange-200/80 text-orange-800 dark:bg-orange-500/35 dark:text-orange-200"
             />
             <OrgMetric
               label="Pending Fees"
               value={formatRupees(summary.fees.pending)}
               note="Demo data"
+              icon={CircleAlert}
+              cardClassName="bg-red-100 border-red-300 dark:bg-red-500/25 dark:border-red-400/50"
+              labelClassName="text-red-800 dark:text-red-200"
+              iconClassName="bg-red-200/80 text-red-800 dark:bg-red-500/35 dark:text-red-200"
             />
           </div>
         </div>

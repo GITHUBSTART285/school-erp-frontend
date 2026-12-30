@@ -54,6 +54,10 @@ import {
 } from "@/schemas/users/manage-user.schema";
 import type { ManagedUser } from "@/services/users/user-management.service";
 import type { BranchRef, RoleId } from "@/types/rbac/rbac.types";
+import type {
+  AssignableRegionOption,
+  LinkableStudentOption,
+} from "@/types/users/user-management.types";
 
 const PAGE_SIZE = 10;
 
@@ -102,12 +106,16 @@ function StatusBadge({ isActive }: { isActive: boolean }) {
 function EditUserDialog({
   user,
   branches,
+  linkableStudents,
+  assignableRegions,
   isCurrentUser,
   onClose,
   onSuccess,
 }: {
   user: ManagedUser;
   branches: readonly BranchRef[];
+  linkableStudents: readonly LinkableStudentOption[];
+  assignableRegions: readonly AssignableRegionOption[];
   isCurrentUser: boolean;
   onClose: () => void;
   onSuccess: (message: string) => void;
@@ -137,19 +145,91 @@ function EditUserDialog({
       loginId: user.loginId,
       roles: user.roles[0] ? [user.roles[0]] : [],
       branchId: initialBranch,
+      studentId: user.studentId ?? "",
+      linkedStudentIds: user.linkedStudentIds ? [...user.linkedStudentIds] : [],
+      assignedRegionIds: user.assignedRegionIds
+        ? [...user.assignedRegionIds]
+        : [],
     },
   });
 
+  const watchedBranchId = useWatch({ control, name: "branchId" });
   const watchedRoles = useWatch({ control, name: "roles" });
+  const watchedStudentId = useWatch({ control, name: "studentId" }) ?? "";
+  const watchedLinkedStudentIds = useWatch({
+    control,
+    name: "linkedStudentIds",
+  });
+  const watchedAssignedRegionIds = useWatch({
+    control,
+    name: "assignedRegionIds",
+  });
   const selectedRoles = useMemo<RoleId[]>(
     () => (Array.isArray(watchedRoles) ? watchedRoles : []),
     [watchedRoles],
   );
   const selectedRole: RoleId | null = selectedRoles[0] ?? null;
+  const selectedLinkedStudentIds = useMemo<string[]>(
+    () =>
+      Array.isArray(watchedLinkedStudentIds) ? watchedLinkedStudentIds : [],
+    [watchedLinkedStudentIds],
+  );
+  const selectedAssignedRegionIds = useMemo<string[]>(
+    () =>
+      Array.isArray(watchedAssignedRegionIds) ? watchedAssignedRegionIds : [],
+    [watchedAssignedRegionIds],
+  );
+  const branchStudents = useMemo<readonly LinkableStudentOption[]>(() => {
+    if (!watchedBranchId) return [];
+    return linkableStudents.filter(
+      (student) => student.branch === watchedBranchId,
+    );
+  }, [linkableStudents, watchedBranchId]);
+  const branchField = register("branchId");
 
   function selectRole(roleId: RoleId) {
     if (isCurrentUser) return;
     setValue("roles", [roleId], { shouldValidate: true });
+    if (roleId === "STUDENT") {
+      setValue("linkedStudentIds", [], { shouldValidate: false });
+      setValue("assignedRegionIds", [], { shouldValidate: false });
+    } else if (roleId === "PARENT_GUARDIAN") {
+      setValue("studentId", "", { shouldValidate: false });
+      setValue("assignedRegionIds", [], { shouldValidate: false });
+    } else if (roleId === "CITY_REGIONAL_HEAD") {
+      setValue("studentId", "", { shouldValidate: false });
+      setValue("linkedStudentIds", [], { shouldValidate: false });
+    } else {
+      setValue("studentId", "", { shouldValidate: false });
+      setValue("linkedStudentIds", [], { shouldValidate: false });
+      setValue("assignedRegionIds", [], { shouldValidate: false });
+    }
+  }
+
+  function toggleAssignedRegion(regionId: string) {
+    const next = selectedAssignedRegionIds.includes(regionId)
+      ? selectedAssignedRegionIds.filter((id) => id !== regionId)
+      : [...selectedAssignedRegionIds, regionId];
+    setValue("assignedRegionIds", next, { shouldValidate: true });
+  }
+
+  function toggleLinkedStudent(studentId: string) {
+    const next = selectedLinkedStudentIds.includes(studentId)
+      ? selectedLinkedStudentIds.filter((id) => id !== studentId)
+      : [...selectedLinkedStudentIds, studentId];
+    setValue("linkedStudentIds", next, { shouldValidate: true });
+  }
+
+  function handleBranchChange(nextBranchId: string) {
+    if (watchedStudentId) {
+      const stillMatchesBranch = linkableStudents.some(
+        (student) =>
+          student.id === watchedStudentId && student.branch === nextBranchId,
+      );
+      if (!stillMatchesBranch) {
+        setValue("studentId", "", { shouldValidate: false });
+      }
+    }
   }
 
   function submitValues(values: UpdateUserInput) {
@@ -157,9 +237,24 @@ function EditUserDialog({
     submittingRef.current = true;
     setServerError(null);
 
+    const role = values.roles[0] ?? null;
+    const payload: UpdateUserInput = {
+      ...values,
+      studentId:
+        role === "STUDENT" ? (values.studentId?.trim() || null) : undefined,
+      linkedStudentIds:
+        role === "PARENT_GUARDIAN"
+          ? Array.from(new Set(values.linkedStudentIds ?? []))
+          : undefined,
+      assignedRegionIds:
+        role === "CITY_REGIONAL_HEAD"
+          ? Array.from(new Set(values.assignedRegionIds ?? []))
+          : undefined,
+    };
+
     startTransition(async () => {
       try {
-        const res = await updateUserAction(user.id, values);
+        const res = await updateUserAction(user.id, payload);
         if (res.ok) {
           onSuccess(`Updated account for ${values.fullName}.`);
           return;
@@ -298,7 +393,11 @@ function EditUserDialog({
                     aria-describedby={
                       errors.branchId ? "edit-user-branch-error" : undefined
                     }
-                    {...register("branchId")}
+                    {...branchField}
+                    onChange={(event) => {
+                      branchField.onChange(event);
+                      handleBranchChange(event.target.value);
+                    }}
                   >
                     {branchesUnavailable ? (
                       <option value="">No authorized branches available</option>
@@ -385,6 +484,163 @@ function EditUserDialog({
                 </p>
               ) : null}
             </div>
+
+            {selectedRole === "STUDENT" ? (
+              <>
+                <Separator />
+                <div className="space-y-2">
+                  <Label htmlFor="edit-user-student-link">Linked Student</Label>
+                  {branchStudents.length === 0 ? (
+                    <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                      No students available
+                    </p>
+                  ) : (
+                    <FormField
+                      label="Student Record"
+                      htmlFor="edit-user-student-link"
+                      error={errors.studentId?.message}
+                    >
+                      <select
+                        id="edit-user-student-link"
+                        className={dialogSelectCls}
+                        aria-invalid={!!errors.studentId}
+                        aria-describedby={
+                          errors.studentId
+                            ? "edit-user-student-link-error"
+                            : undefined
+                        }
+                        {...register("studentId")}
+                      >
+                        <option value="">Not linked yet</option>
+                        {branchStudents.map((student) => (
+                          <option key={student.id} value={student.id}>
+                            {student.name} ({student.admissionNo} ·{" "}
+                            {student.className}-{student.section})
+                          </option>
+                        ))}
+                      </select>
+                    </FormField>
+                  )}
+                </div>
+              </>
+            ) : null}
+
+            {selectedRole === "PARENT_GUARDIAN" ? (
+              <>
+                <Separator />
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label>Linked Students</Label>
+                    <Badge variant="secondary">
+                      {selectedLinkedStudentIds.length} selected
+                    </Badge>
+                  </div>
+                  {linkableStudents.length === 0 ? (
+                    <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                      No students available
+                    </p>
+                  ) : (
+                    <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border bg-muted/10 p-2.5 sm:grid-cols-2">
+                      {linkableStudents.map((student) => {
+                        const checkboxId = `edit-linked-student-${student.id}`;
+                        const checked = selectedLinkedStudentIds.includes(
+                          student.id,
+                        );
+                        return (
+                          <div
+                            key={student.id}
+                            className="flex items-start gap-2.5 rounded-md border bg-background px-3 py-2"
+                          >
+                            <input
+                              id={checkboxId}
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleLinkedStudent(student.id)}
+                              className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
+                            />
+                            <Label
+                              htmlFor={checkboxId}
+                              className="cursor-pointer text-xs font-normal leading-snug"
+                            >
+                              <span className="block font-medium text-foreground">
+                                {student.name}
+                              </span>
+                              <span className="text-muted-foreground">
+                                {student.admissionNo} · {student.className}-
+                                {student.section} · {student.branch}
+                              </span>
+                            </Label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {errors.linkedStudentIds?.message ? (
+                    <p role="alert" className="text-xs text-destructive">
+                      {errors.linkedStudentIds.message}
+                    </p>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+
+            {selectedRole === "CITY_REGIONAL_HEAD" ? (
+              <>
+                <Separator />
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label>Assigned Regions</Label>
+                    <Badge variant="secondary">
+                      {selectedAssignedRegionIds.length} selected
+                    </Badge>
+                  </div>
+                  {assignableRegions.length === 0 ? (
+                    <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                      No regions available
+                    </p>
+                  ) : (
+                    <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border bg-muted/10 p-2.5 sm:grid-cols-2">
+                      {assignableRegions.map((region) => {
+                        const checkboxId = `edit-region-${region.id}`;
+                        const checked = selectedAssignedRegionIds.includes(
+                          region.id,
+                        );
+                        return (
+                          <div
+                            key={region.id}
+                            className="flex items-start gap-2.5 rounded-md border bg-background px-3 py-2"
+                          >
+                            <input
+                              id={checkboxId}
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleAssignedRegion(region.id)}
+                              className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
+                            />
+                            <Label
+                              htmlFor={checkboxId}
+                              className="cursor-pointer text-xs font-normal leading-snug"
+                            >
+                              <span className="block font-medium text-foreground">
+                                {region.name}
+                              </span>
+                              <span className="text-muted-foreground">
+                                {region.code}
+                              </span>
+                            </Label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {errors.assignedRegionIds?.message ? (
+                    <p role="alert" className="text-xs text-destructive">
+                      {errors.assignedRegionIds.message}
+                    </p>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
 
             {serverError ? (
               <p
@@ -717,14 +973,26 @@ function ToggleUserActiveDialog({
 export function UsersManager({
   users,
   branches,
+  linkableStudents = [],
+  assignableRegions = [],
   currentUserId,
   isDevMode,
 }: {
   users: ManagedUser[];
   branches: BranchRef[];
+  linkableStudents?: readonly LinkableStudentOption[];
+  assignableRegions?: readonly AssignableRegionOption[];
   currentUserId?: string;
   isDevMode: boolean;
 }) {
+  const studentsById = useMemo(
+    () => new Map(linkableStudents.map((student) => [student.id, student])),
+    [linkableStudents],
+  );
+  const regionsById = useMemo(
+    () => new Map(assignableRegions.map((region) => [region.id, region])),
+    [assignableRegions],
+  );
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedRole, setSelectedRole] = useState<"all" | RoleId>("all");
@@ -1281,6 +1549,69 @@ export function UsersManager({
                   ))}
                 </dd>
               </div>
+              {viewing.roles.includes("CITY_REGIONAL_HEAD") ? (
+                <div className="space-y-1.5">
+                  <dt className="text-muted-foreground">Assigned Regions</dt>
+                  <dd className="flex flex-wrap gap-1.5">
+                    {(viewing.assignedRegionIds ?? []).length === 0 ? (
+                      <span className="text-xs text-muted-foreground">
+                        None assigned
+                      </span>
+                    ) : (
+                      (viewing.assignedRegionIds ?? []).map((regionId) => {
+                        const region = regionsById.get(regionId);
+                        return (
+                          <Badge
+                            key={regionId}
+                            variant="outline"
+                            className="rounded-md px-2 py-0.5 text-xs font-normal"
+                          >
+                            {region
+                              ? `${region.name} (${region.code})`
+                              : regionId}
+                          </Badge>
+                        );
+                      })
+                    )}
+                  </dd>
+                </div>
+              ) : null}
+              {viewing.roles.includes("STUDENT") && viewing.studentId ? (
+                <div className="space-y-1.5">
+                  <dt className="text-muted-foreground">Linked Student</dt>
+                  <dd className="text-xs font-medium text-foreground">
+                    {(() => {
+                      const student = studentsById.get(viewing.studentId);
+                      return student
+                        ? `${student.name} (${student.admissionNo} · ${student.className}-${student.section})`
+                        : viewing.studentId;
+                    })()}
+                  </dd>
+                </div>
+              ) : null}
+              {viewing.roles.includes("PARENT_GUARDIAN") &&
+              viewing.linkedStudentIds &&
+              viewing.linkedStudentIds.length > 0 ? (
+                <div className="space-y-1.5">
+                  <dt className="text-muted-foreground">Linked Students</dt>
+                  <dd className="flex flex-wrap gap-1.5">
+                    {viewing.linkedStudentIds.map((studentId) => {
+                      const student = studentsById.get(studentId);
+                      return (
+                        <Badge
+                          key={studentId}
+                          variant="outline"
+                          className="rounded-md px-2 py-0.5 text-xs font-normal"
+                        >
+                          {student
+                            ? `${student.name} (${student.admissionNo} · ${student.className}-${student.section})`
+                            : studentId}
+                        </Badge>
+                      );
+                    })}
+                  </dd>
+                </div>
+              ) : null}
               <div className="space-y-1.5">
                 <dt className="text-muted-foreground">
                   Effective Permissions (Role-derived)
@@ -1312,6 +1643,8 @@ export function UsersManager({
         <EditUserDialog
           user={editing}
           branches={branches}
+          linkableStudents={linkableStudents}
+          assignableRegions={assignableRegions}
           isCurrentUser={
             Boolean(currentUserId) && editing.id === currentUserId
           }

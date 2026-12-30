@@ -49,7 +49,7 @@ export function DeleteStudentDialog({
         }
         setError(res.message);
       } catch {
-        setError("Could not delete student. Please try again.");
+        setError("Could not archive student. Please try again.");
       } finally {
         deletingRef.current = false;
       }
@@ -60,11 +60,11 @@ export function DeleteStudentDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Delete student</DialogTitle>
+          <DialogTitle>Archive student</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete{" "}
+            Move{" "}
             <span className="font-semibold text-foreground">{student.name}</span>{" "}
-            ({student.admissionNo})? This action cannot be undone.
+            ({student.admissionNo}) to Archived Students? All historical data is preserved via soft-delete, and any active linked STUDENT login account will be deactivated. You can restore this record later from Archived Students.
           </DialogDescription>
         </DialogHeader>
 
@@ -92,7 +92,7 @@ export function DeleteStudentDialog({
             onClick={handleConfirm}
             disabled={pending}
           >
-            {pending ? "Deleting..." : "Delete"}
+            {pending ? "Archiving..." : "Archive"}
           </Button>
         </DialogFooter>
       </DialogContent>

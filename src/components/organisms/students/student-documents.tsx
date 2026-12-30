@@ -23,11 +23,19 @@ import {
   addStudentDocumentAction,
   removeStudentDocumentAction,
 } from "@/app/(dashboard)/students/actions";
+import { PERMISSIONS } from "@/constants/rbac";
+import { useCurrentUser } from "@/hooks/use-permission";
+import { hasAnyPermission } from "@/lib/rbac";
 import {
   studentDocumentFormSchema,
   type StudentDocumentFormValues,
 } from "@/schemas/students/student.schema";
 import type { StudentDocument } from "@/types/students/student.types";
+
+const STUDENTS_MANAGE_PERMISSIONS = [
+  PERMISSIONS.STUDENTS_FULL_ACCESS,
+  PERMISSIONS.STUDENTS_MANAGE,
+] as const;
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -56,11 +64,19 @@ export function StudentDocuments({
   studentId,
   documents,
   readOnly = false,
+  readOnlyReason = "withdrawn",
 }: {
   studentId: string;
   documents: StudentDocument[];
   readOnly?: boolean;
+  readOnlyReason?: "withdrawn" | "unauthorized";
 }) {
+  const user = useCurrentUser();
+  const canManageDocuments = hasAnyPermission(user, STUDENTS_MANAGE_PERMISSIONS);
+  const effectiveReadOnly = readOnly || !canManageDocuments;
+  const effectiveReadOnlyReason =
+    readOnly && readOnlyReason === "withdrawn" ? "withdrawn" : "unauthorized";
+
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<StudentDocument | null>(null);
@@ -83,7 +99,7 @@ export function StudentDocuments({
   });
 
   function submitValues(values: StudentDocumentFormValues) {
-    if (submittingRef.current) return;
+    if (effectiveReadOnly || submittingRef.current) return;
     const file = values.file;
     if (!(file instanceof File)) return;
 
@@ -135,7 +151,7 @@ export function StudentDocuments({
   }
 
   function handleConfirmRemove() {
-    if (!removing || removingRef.current) return;
+    if (effectiveReadOnly || !removing || removingRef.current) return;
     removingRef.current = true;
     setRemoveError(null);
     const docId = removing.id;
@@ -173,9 +189,11 @@ export function StudentDocuments({
       <Separator />
 
       <CardContent className="space-y-5 p-5 sm:p-6">
-        {readOnly ? (
+        {effectiveReadOnly ? (
           <p className="rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            This student is withdrawn. Documents are read-only and cannot be added or removed.
+            {effectiveReadOnlyReason === "withdrawn"
+              ? "This student is withdrawn. Documents are read-only and cannot be added or removed."
+              : "Documents are read-only for your account."}
           </p>
         ) : (
           <>
@@ -266,7 +284,9 @@ export function StudentDocuments({
             </span>
             <p className="text-sm font-medium text-foreground">No documents added</p>
             <p className="text-xs text-muted-foreground">
-              Add document metadata using the form above.
+              {effectiveReadOnly
+                ? "No documents added for this student."
+                : "Add document metadata using the form above."}
             </p>
           </div>
         ) : (
@@ -295,7 +315,7 @@ export function StudentDocuments({
                   </div>
                 </div>
 
-                {!readOnly ? (
+                {!effectiveReadOnly ? (
                   <Button
                     type="button"
                     variant="ghost"
@@ -317,7 +337,7 @@ export function StudentDocuments({
         )}
       </CardContent>
 
-      {removing ? (
+      {removing && !effectiveReadOnly ? (
         <Dialog open onOpenChange={handleRemoveOpenChange}>
           <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
             <DialogHeader>

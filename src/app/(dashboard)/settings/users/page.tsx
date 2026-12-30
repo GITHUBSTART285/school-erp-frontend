@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { AlertTriangle } from "lucide-react";
 
 import {
   Breadcrumb,
@@ -21,7 +22,11 @@ import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
 import { canRegisterUsers, getRegisterableBranches } from "@/lib/rbac";
 import { isDevAuthEnabled } from "@/services/dev/dev-auth.store";
-import { listManagedUsers } from "@/services/users/user-management.service";
+import {
+  listAssignableRegions,
+  listLinkableStudents,
+  listManagedUsers,
+} from "@/services/users/user-management.service";
 import { getAvailableBranches } from "@/services/users/user-registration.service";
 
 export const metadata: Metadata = {
@@ -36,12 +41,16 @@ async function UsersContent() {
     redirect("/login");
   }
 
-  if (!canRegisterUsers(user)) {
+  if (!canRegisterUsers(user) || !user.organizationId?.trim()) {
     return (
       <div className="space-y-component py-4">
         <UnauthorizedState
           title="User management restricted"
-          description="Only Super / Group Admin accounts can view and manage registered users."
+          description={
+            !canRegisterUsers(user)
+              ? "Only Super / Group Admin accounts can view and manage registered users."
+              : "Your account is missing an authorized organization identity."
+          }
           backHref={getPostLoginRoute(user)}
           backLabel="Go to your workspace"
         />
@@ -49,11 +58,19 @@ async function UsersContent() {
     );
   }
 
-  const [users, allBranches] = await Promise.all([
-    listManagedUsers(),
+  const [usersRes, allBranches] = await Promise.all([
+    listManagedUsers(user, { page: 1, pageSize: 1000 }),
     getAvailableBranches(),
   ]);
   const registerableBranches = getRegisterableBranches(user, allBranches);
+  const [linkableRes, regionsRes] = usersRes.ok
+    ? await Promise.all([
+        listLinkableStudents(user, allBranches),
+        listAssignableRegions(user),
+      ])
+    : [null, null];
+  const linkableStudents = linkableRes?.ok ? linkableRes.data : [];
+  const assignableRegions = regionsRes?.ok ? regionsRes.data : [];
 
   return (
     <div className="space-y-component">
@@ -88,12 +105,38 @@ async function UsersContent() {
 
       <SettingsSubnav />
 
-      <UsersManager
-        users={users}
-        branches={registerableBranches}
-        currentUserId={user.id}
-        isDevMode={isDevAuthEnabled()}
-      />
+      {!usersRes.ok ? (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">
+                {usersRes.code === "UNAVAILABLE"
+                  ? "User management service unavailable"
+                  : "Unable to load users"}
+              </p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {usersRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <UsersManager
+          users={usersRes.data.items}
+          branches={registerableBranches}
+          linkableStudents={linkableStudents}
+          assignableRegions={assignableRegions}
+          currentUserId={user.id}
+          isDevMode={isDevAuthEnabled()}
+        />
+      )}
     </div>
   );
 }

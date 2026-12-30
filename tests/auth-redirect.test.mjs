@@ -222,7 +222,11 @@ test("inactive users cannot log in, start sessions, or keep active sessions; log
   // Active session is revoked and login/session creation are blocked on deactivation.
   const token2 = store.createDevSession(reg.user.id);
   assert.ok(store.getDevUserBySessionToken(token2));
-  const deact = store.setDevUserActive(reg.user.id, false);
+  const deact = store.setDevUserActive(
+    reg.user.id,
+    false,
+    store.DEV_ORGANIZATION_ID,
+  );
   assert.equal(deact.ok, true);
   assert.equal(store.getDevUserBySessionToken(token2), null);
   assert.equal(store.verifyDevCredentials("TEACH01", "Password@123"), null);
@@ -302,50 +306,66 @@ test("single-role policy is enforced in schema, registration, and user updates",
 
   // Reject updating to multiple roles or empty roles.
   assert.equal(
-    store.updateDevUser(single.user.id, {
-      fullName: "One Role",
-      email: "one@school.test",
-      mobileNumber: "9876543216",
-      loginId: "ONE01",
-      roles: ["TEACHER", "PRINCIPAL"],
-      branchId: "Main Branch",
-    }).ok,
+    store.updateDevUser(
+      single.user.id,
+      {
+        fullName: "One Role",
+        email: "one@school.test",
+        mobileNumber: "9876543216",
+        loginId: "ONE01",
+        roles: ["TEACHER", "PRINCIPAL"],
+        branchId: "Main Branch",
+      },
+      store.DEV_ORGANIZATION_ID,
+    ).ok,
     false,
   );
   assert.equal(
-    store.updateDevUser(single.user.id, {
-      fullName: "One Role",
-      email: "one@school.test",
-      mobileNumber: "9876543216",
-      loginId: "ONE01",
-      roles: [],
-      branchId: "Main Branch",
-    }).ok,
+    store.updateDevUser(
+      single.user.id,
+      {
+        fullName: "One Role",
+        email: "one@school.test",
+        mobileNumber: "9876543216",
+        loginId: "ONE01",
+        roles: [],
+        branchId: "Main Branch",
+      },
+      store.DEV_ORGANIZATION_ID,
+    ).ok,
     false,
   );
 
   // Allow Super Admin to change a user's single assigned role.
-  const changed = store.updateDevUser(single.user.id, {
-    fullName: "One Role",
-    email: "one@school.test",
-    mobileNumber: "9876543216",
-    loginId: "ONE01",
-    roles: ["PRINCIPAL"],
-    branchId: "Main Branch",
-  });
+  const changed = store.updateDevUser(
+    single.user.id,
+    {
+      fullName: "One Role",
+      email: "one@school.test",
+      mobileNumber: "9876543216",
+      loginId: "ONE01",
+      roles: ["PRINCIPAL"],
+      branchId: "Main Branch",
+    },
+    store.DEV_ORGANIZATION_ID,
+  );
   assert.equal(changed.ok, true);
   assert.deepEqual(changed.user.roles, ["PRINCIPAL"]);
 
   // Last active SUPER_GROUP_ADMIN cannot be demoted.
   assert.equal(
-    store.updateDevUser(sa.user.id, {
-      fullName: "Root Admin",
-      email: "root@school.test",
-      mobileNumber: "9876543210",
-      loginId: "ROOTADMIN",
-      roles: ["SCHOOL_ADMIN"],
-      branchId: "Main Branch",
-    }).ok,
+    store.updateDevUser(
+      sa.user.id,
+      {
+        fullName: "Root Admin",
+        email: "root@school.test",
+        mobileNumber: "9876543210",
+        loginId: "ROOTADMIN",
+        roles: ["SCHOOL_ADMIN"],
+        branchId: "Main Branch",
+      },
+      store.DEV_ORGANIZATION_ID,
+    ).ok,
     false,
   );
 });
@@ -404,4 +424,78 @@ test("production mode keeps development auth adapter strictly fail-closed", () =
     loginId: "YADMIN",
     password: "Password@123",
   }).ok, false);
+});
+
+test("linked STUDENT redirects to own profile and linked PARENT_GUARDIAN filters to linked children", () => {
+  const store = resetDevStore();
+  store.createDevSuperAdmin({
+    fullName: "Root Admin",
+    email: "root@school.test",
+    mobileNumber: "9876543210",
+    loginId: "ROOTADMIN",
+    password: "Password@123",
+  });
+
+  const stuReg = store.registerDevUser({
+    fullName: "Linked Student",
+    email: "linkedstu@school.test",
+    mobileNumber: "9876543211",
+    loginId: "LINKEDSTU",
+    password: "Password@123",
+    roles: ["STUDENT"],
+    branchId: "Main Branch",
+    studentId: "stu-42",
+  });
+  assert.equal(stuReg.ok, true);
+  assert.equal(stuReg.user.studentId, "stu-42");
+
+  const stuToken = store.createDevSession(stuReg.user.id);
+  const stuSession = store.getDevUserBySessionToken(stuToken);
+  assert.equal(stuSession.studentId, "stu-42");
+  assert.equal(getPostLoginRoute(stuSession), "/students/stu-42");
+
+  const parentReg = store.registerDevUser({
+    fullName: "Linked Parent",
+    email: "linkedpar@school.test",
+    mobileNumber: "9876543212",
+    loginId: "LINKEDPAR",
+    password: "Password@123",
+    roles: ["PARENT_GUARDIAN"],
+    branchId: "Main Branch",
+    linkedStudentIds: ["stu-42", "stu-42", "stu-99"],
+  });
+  assert.equal(parentReg.ok, true);
+  assert.deepEqual(parentReg.user.linkedStudentIds, ["stu-42", "stu-99"]);
+
+  const parentToken = store.createDevSession(parentReg.user.id);
+  const parentSession = store.getDevUserBySessionToken(parentToken);
+  assert.deepEqual(parentSession.linkedStudentIds, ["stu-42", "stu-99"]);
+  assert.equal(getPostLoginRoute(parentSession), "/parents");
+
+  // Matches src/app/(dashboard)/parents/page.tsx filtering logic
+  const allParents = [
+    {
+      id: "g-1",
+      children: [{ id: "stu-42" }, { id: "stu-other" }],
+    },
+    {
+      id: "g-2",
+      children: [{ id: "stu-99" }],
+    },
+    {
+      id: "g-3",
+      children: [{ id: "stu-foreign" }],
+    },
+  ];
+  const linkedIds = new Set(parentSession.linkedStudentIds ?? []);
+  const visible = allParents
+    .map((parent) => ({
+      ...parent,
+      children: parent.children.filter((child) => linkedIds.has(child.id)),
+    }))
+    .filter((parent) => parent.children.length > 0);
+  assert.deepEqual(visible, [
+    { id: "g-1", children: [{ id: "stu-42" }] },
+    { id: "g-2", children: [{ id: "stu-99" }] },
+  ]);
 });

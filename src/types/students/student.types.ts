@@ -17,8 +17,11 @@ export type BranchTransferRecord = {
   transferredAt: string;
   reason: string;
   previousRollNumber: number;
+  newRollNumber?: number;
+  approvedBy?: string;
 };
 export type Student = Omit<StudentInput, "category" | "branch"> & {
+  organizationId?: string | null;
   category?: StudentCategory;
   branch?: StudentBranch;
   id: string;

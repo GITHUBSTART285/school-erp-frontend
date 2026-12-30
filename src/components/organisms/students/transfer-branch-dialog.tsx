@@ -31,17 +31,34 @@ import type { Student, StudentBranch } from "@/types/students/student.types";
 const selectCls =
   "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
 
+const TRANSFER_FIELD_KEYS = [
+  "targetBranch",
+  "transferredAt",
+  "reason",
+  "clearance.fees",
+  "clearance.library",
+  "clearance.inventory",
+] as const;
+
+type TransferFieldKey = (typeof TRANSFER_FIELD_KEYS)[number];
+const TRANSFER_FIELD_KEY_SET = new Set<string>(TRANSFER_FIELD_KEYS);
+
 export function TransferBranchDialog({
   open,
   onOpenChange,
   student,
+  targetBranches,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   student: Student;
+  targetBranches?: readonly StudentBranch[];
 }) {
   const currentBranch: StudentBranch = student.branch ?? DEMO_BRANCHES[0];
-  const availableTargets = DEMO_BRANCHES.filter((b) => b !== currentBranch);
+  const availableTargets =
+    targetBranches !== undefined
+      ? targetBranches.filter((b) => b !== currentBranch)
+      : DEMO_BRANCHES.filter((b) => b !== currentBranch);
   const maxDate = getTodayIsoDate();
 
   const [confirming, setConfirming] = useState(false);
@@ -55,6 +72,7 @@ export function TransferBranchDialog({
     register,
     handleSubmit,
     setError,
+    clearErrors,
     formState: { errors },
   } = useForm<TransferBranchInput>({
     resolver: zodResolver(transferBranchSchema),
@@ -90,6 +108,7 @@ export function TransferBranchDialog({
   function handleConfirm() {
     if (!pendingValues || submittingRef.current) return;
     submittingRef.current = true;
+    clearErrors();
     setServerError(null);
 
     startTransition(async () => {
@@ -100,6 +119,19 @@ export function TransferBranchDialog({
           return;
         }
         setConfirming(false);
+        if (res.fieldErrors && typeof res.fieldErrors === "object" && !Array.isArray(res.fieldErrors)) {
+          let focused = false;
+          for (const [key, message] of Object.entries(res.fieldErrors)) {
+            if (!TRANSFER_FIELD_KEY_SET.has(key)) continue;
+            if (typeof message !== "string" || message.trim().length === 0) continue;
+            setError(
+              key as TransferFieldKey,
+              { type: "server", message },
+              focused ? undefined : { shouldFocus: true },
+            );
+            focused = true;
+          }
+        }
         setServerError(res.message);
       } catch {
         setConfirming(false);
@@ -110,11 +142,38 @@ export function TransferBranchDialog({
     });
   }
 
-  const clearanceErrors = [
-    errors.clearance?.fees?.message,
-    errors.clearance?.library?.message,
-    errors.clearance?.inventory?.message,
-  ].filter(Boolean);
+  const targetBranchField = register("targetBranch", {
+    onChange: () => clearErrors("targetBranch"),
+  });
+  const transferredAtField = register("transferredAt", {
+    onChange: () => clearErrors("transferredAt"),
+  });
+  const reasonField = register("reason", {
+    onChange: () => clearErrors("reason"),
+  });
+
+  const clearanceItems = [
+    {
+      name: "clearance.fees",
+      id: "clearance-fees",
+      label: "Fees",
+      error: errors.clearance?.fees?.message,
+    },
+    {
+      name: "clearance.library",
+      id: "clearance-library",
+      label: "Library",
+      error: errors.clearance?.library?.message,
+    },
+    {
+      name: "clearance.inventory",
+      id: "clearance-inventory",
+      label: "Inventory",
+      error: errors.clearance?.inventory?.message,
+    },
+  ] as const;
+
+  const hasClearanceErrors = clearanceItems.some((item) => Boolean(item.error));
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -145,7 +204,7 @@ export function TransferBranchDialog({
                 aria-describedby={
                   errors.targetBranch ? "transfer-target-branch-error" : undefined
                 }
-                {...register("targetBranch")}
+                {...targetBranchField}
               >
                 {availableTargets.map((b) => (
                   <option key={b} value={b}>
@@ -175,7 +234,7 @@ export function TransferBranchDialog({
                 aria-describedby={
                   errors.transferredAt ? "transfer-date-error" : undefined
                 }
-                {...register("transferredAt")}
+                {...transferredAtField}
               />
               {errors.transferredAt?.message ? (
                 <p
@@ -196,7 +255,7 @@ export function TransferBranchDialog({
                 className="min-h-20 bg-background"
                 aria-invalid={!!errors.reason}
                 aria-describedby={errors.reason ? "transfer-reason-error" : undefined}
-                {...register("reason")}
+                {...reasonField}
               />
               {errors.reason?.message ? (
                 <p
@@ -219,33 +278,45 @@ export function TransferBranchDialog({
                 </span>
               </div>
 
-              {(
-                [
-                  { name: "clearance.fees", id: "clearance-fees", label: "Fees" },
-                  { name: "clearance.library", id: "clearance-library", label: "Library" },
-                  { name: "clearance.inventory", id: "clearance-inventory", label: "Inventory" },
-                ] as const
-              ).map((item) => (
-                <div key={item.id} className="flex items-center gap-2.5">
-                  <Controller
-                    control={control}
-                    name={item.name}
-                    render={({ field }) => (
-                      <Checkbox
-                        id={item.id}
-                        checked={field.value === true}
-                        onCheckedChange={(value) => field.onChange(value === true)}
-                      />
-                    )}
-                  />
-                  <Label htmlFor={item.id} className="cursor-pointer font-normal">
-                    {item.label}
-                  </Label>
+              {clearanceItems.map((item) => (
+                <div key={item.id} className="space-y-1">
+                  <div className="flex items-center gap-2.5">
+                    <Controller
+                      control={control}
+                      name={item.name}
+                      render={({ field }) => (
+                        <Checkbox
+                          id={item.id}
+                          checked={field.value === true}
+                          aria-invalid={!!item.error}
+                          aria-describedby={
+                            item.error ? `${item.id}-error` : undefined
+                          }
+                          onCheckedChange={(value) => {
+                            clearErrors(item.name);
+                            field.onChange(value === true);
+                          }}
+                        />
+                      )}
+                    />
+                    <Label htmlFor={item.id} className="cursor-pointer font-normal">
+                      {item.label}
+                    </Label>
+                  </div>
+                  {item.error ? (
+                    <p
+                      id={`${item.id}-error`}
+                      role="alert"
+                      className="pl-6 text-xs text-destructive"
+                    >
+                      {item.error}
+                    </p>
+                  ) : null}
                 </div>
               ))}
 
-              {clearanceErrors.length > 0 ? (
-                <p role="alert" className="text-xs text-destructive">
+              {hasClearanceErrors ? (
+                <p className="text-xs text-destructive">
                   All clearance items (Fees, Library, Inventory) must be confirmed.
                 </p>
               ) : null}

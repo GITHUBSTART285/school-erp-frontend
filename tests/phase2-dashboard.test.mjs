@@ -221,3 +221,104 @@ test("5. Production mode fails closed with UNAVAILABLE and serves no demo metric
   assert.equal(prodRes.ok, false);
   assert.equal(prodRes.code, "UNAVAILABLE");
 });
+
+test("6. Branch comparison uses real organization branches with null metrics (no Branch A/B/C fakes)", async () => {
+  const { dashboardService, orgService, owner } = setupEnv();
+
+  const branchesRes = await orgService.listOrganizationBranches(owner);
+  assert.equal(branchesRes.ok, true);
+
+  // Add a third real branch to verify dynamic sync
+  const created = await orgService.createOrganizationBranch(owner, {
+    name: "West Wing Campus",
+    code: "WEST-01",
+    regionId: "reg-dev-north",
+    cityId: "city-dev-lucknow",
+  });
+  assert.equal(created.ok, true);
+
+  const snapshot = await dashboardService.getDashboardSnapshot(owner);
+  assert.equal(snapshot.ok, true);
+  assert.equal(snapshot.data.hasMetrics, true);
+
+  const comparison = snapshot.data.charts.branchComparison;
+  assert.equal(comparison.length, 3);
+  assert.deepEqual(
+    comparison.map((b) => b.branchName),
+    ["Main Campus", "City Campus", "West Wing Campus"],
+  );
+  assert.deepEqual(
+    comparison.map((b) => b.branchCode),
+    ["MAIN-01", "CITY-01", "WEST-01"],
+  );
+
+  // Verify no fabricated branch names or numeric metrics appear
+  for (const row of comparison) {
+    assert.equal(row.branchName.startsWith("Branch "), false);
+    assert.equal(row.branchId.startsWith("demo-branch-"), false);
+    assert.equal(row.students, null);
+    assert.equal(row.attendance, null);
+    assert.equal(row.feeCollection, null);
+  }
+
+  // Recent activity must not contain fake hardcoded Branch A / Branch B names
+  for (const activity of snapshot.data.activities) {
+    assert.equal(activity.branchName, undefined);
+  }
+});
+
+test("7. Empty chart states, DEMO DATA indicators, and clean UTF-8 encoding are present", () => {
+  const chartsSrc = fs.readFileSync(
+    path.join(SRC, "components/organisms/dashboard/dashboard-charts.tsx"),
+    "utf8",
+  );
+  const overviewSrc = fs.readFileSync(
+    path.join(SRC, "components/organisms/dashboard/overview-row.tsx"),
+    "utf8",
+  );
+  const attendanceSrc = fs.readFileSync(
+    path.join(SRC, "components/organisms/dashboard/attendance-row.tsx"),
+    "utf8",
+  );
+  const infoSrc = fs.readFileSync(
+    path.join(SRC, "components/organisms/dashboard/info-panels.tsx"),
+    "utf8",
+  );
+  const kpiSrc = fs.readFileSync(
+    path.join(SRC, "components/organisms/dashboard/kpi-cards.tsx"),
+    "utf8",
+  );
+  const serviceSrc = fs.readFileSync(
+    path.join(SRC, "services/dashboard/dashboard.service.ts"),
+    "utf8",
+  );
+
+  // Empty-array / unavailable states in all 4 charts
+  assert.match(chartsSrc, /No attendance trend data/);
+  assert.match(chartsSrc, /No fee collection data/);
+  assert.match(chartsSrc, /No branches found/);
+  assert.match(chartsSrc, /Per-branch comparison metrics unavailable/);
+  assert.match(chartsSrc, /No cashflow data/);
+  assert.match(chartsSrc, /No exam performance data/);
+
+  // DEMO DATA indicators present
+  assert.match(chartsSrc, /DEMO DATA/);
+  assert.match(kpiSrc, /DEMO DATA/);
+  assert.match(infoSrc, /DEMO DATA/);
+  assert.match(overviewSrc, /\(Demo\)/);
+  assert.match(attendanceSrc, /\(Demo\)/);
+
+  // No UTF-8 mojibake left in dashboard components or service
+  for (const [name, src] of [
+    ["dashboard-charts.tsx", chartsSrc],
+    ["overview-row.tsx", overviewSrc],
+    ["attendance-row.tsx", attendanceSrc],
+    ["info-panels.tsx", infoSrc],
+    ["dashboard.service.ts", serviceSrc],
+  ]) {
+    assert.equal(src.includes("â†‘"), false, `Mojibake arrow found in ${name}`);
+    assert.equal(src.includes("â†’"), false, `Mojibake right-arrow found in ${name}`);
+    assert.equal(src.includes("â‚¹"), false, `Mojibake rupee found in ${name}`);
+    assert.equal(src.includes("Â·"), false, `Mojibake middot found in ${name}`);
+  }
+});

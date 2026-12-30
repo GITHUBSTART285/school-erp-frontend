@@ -4,7 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DetailItem } from "@/components/molecules/detail-item";
-import { ArrowLeft, ArrowLeftRight, Pencil, Trash2, UserMinus } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  ArrowLeftRight,
+  Pencil,
+  UserMinus,
+} from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar";
 import { Badge } from "@/components/atoms/badge";
@@ -25,9 +31,13 @@ import {
   CardTitle,
 } from "@/components/atoms/card";
 import { Separator } from "@/components/atoms/separator";
+import { PERMISSIONS } from "@/constants/rbac";
+import { useCurrentUser } from "@/hooks/use-permission";
+import { hasAnyPermission, hasPermission, hasRole } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
-import type { Student } from "@/types/students/student.types";
+import type { AuthUser } from "@/types/rbac/rbac.types";
+import type { Student, StudentBranch } from "@/types/students/student.types";
 import { DeleteStudentDialog } from "./delete-student-dialog";
 import { StudentDocuments } from "./student-documents";
 import { StudentFormDialog } from "./student-form-dialog";
@@ -42,7 +52,63 @@ function getInitials(name: string): string {
 }
 
 
-export function StudentProfile({ student }: { student: Student }) {
+const STUDENTS_MANAGE_PERMISSIONS = [
+  PERMISSIONS.STUDENTS_FULL_ACCESS,
+  PERMISSIONS.STUDENTS_MANAGE,
+] as const;
+
+const STUDENTS_TRANSFER_PERMISSIONS = [
+  PERMISSIONS.STUDENTS_FULL_ACCESS,
+  PERMISSIONS.STUDENTS_APPROVE_TRANSFER,
+] as const;
+
+function canManageStudentBranch(
+  user: AuthUser | null,
+  branch: StudentBranch,
+): boolean {
+  if (!user || !hasAnyPermission(user, STUDENTS_MANAGE_PERMISSIONS)) {
+    return false;
+  }
+  if (hasRole(user, "SUPER_GROUP_ADMIN")) {
+    return (user.authorizedBranchIds ?? []).includes(branch);
+  }
+  if (hasPermission(user, PERMISSIONS.STUDENTS_MANAGE)) {
+    return Boolean(
+      user.branchId &&
+        DEMO_BRANCHES.includes(user.branchId as StudentBranch) &&
+        user.branchId === branch,
+    );
+  }
+  return false;
+}
+
+function canApproveStudentTransferForBranch(
+  user: AuthUser | null,
+  sourceBranch: StudentBranch,
+): boolean {
+  if (!user || !hasAnyPermission(user, STUDENTS_TRANSFER_PERMISSIONS)) {
+    return false;
+  }
+  if (hasRole(user, "SUPER_GROUP_ADMIN")) {
+    const allowed = new Set(user.authorizedBranchIds ?? []);
+    return (
+      allowed.has(sourceBranch) &&
+      DEMO_BRANCHES.some(
+        (target) => target !== sourceBranch && allowed.has(target),
+      )
+    );
+  }
+  return hasPermission(user, PERMISSIONS.STUDENTS_APPROVE_TRANSFER);
+}
+
+export function StudentProfile({
+  student,
+  transferTargetBranches,
+}: {
+  student: Student;
+  transferTargetBranches?: readonly StudentBranch[];
+}) {
+  const user = useCurrentUser();
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -51,7 +117,17 @@ export function StudentProfile({ student }: { student: Student }) {
 
   const isWithdrawn = Boolean(student.withdrawnAt);
   const isActive = student.status === "active";
-  const branch = student.branch ?? DEMO_BRANCHES[0];
+  const branch =
+    student.branch && DEMO_BRANCHES.includes(student.branch)
+      ? student.branch
+      : DEMO_BRANCHES[0];
+  const canManageThisStudent = canManageStudentBranch(user, branch);
+  const canTransferThisStudent =
+    transferTargetBranches !== undefined
+      ? transferTargetBranches.length > 0 &&
+        canApproveStudentTransferForBranch(user, branch)
+      : hasRole(user, "SUPER_GROUP_ADMIN") &&
+        canApproveStudentTransferForBranch(user, branch);
   const transferHistory = student.transferHistory ?? [];
 
   return (
@@ -118,48 +194,50 @@ export function StudentProfile({ student }: { student: Student }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {!isWithdrawn ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditOpen(true)}
-                >
-                  <Pencil aria-hidden="true" />
-                  Edit student
-                </Button>
-                {isActive ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setTransferOpen(true)}
-                  >
-                    <ArrowLeftRight aria-hidden="true" />
-                    Transfer branch
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setWithdrawOpen(true)}
-                >
-                  <UserMinus aria-hidden="true" />
-                  Withdraw student
-                </Button>
-              </>
+            {canManageThisStudent && !isWithdrawn ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditOpen(true)}
+              >
+                <Pencil aria-hidden="true" />
+                Edit student
+              </Button>
             ) : null}
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 aria-hidden="true" />
-              Delete student
-            </Button>
+            {canTransferThisStudent && !isWithdrawn && isActive ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setTransferOpen(true)}
+              >
+                <ArrowLeftRight aria-hidden="true" />
+                Transfer branch
+              </Button>
+            ) : null}
+            {canManageThisStudent && !isWithdrawn ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setWithdrawOpen(true)}
+              >
+                <UserMinus aria-hidden="true" />
+                Withdraw student
+              </Button>
+            ) : null}
+            {canManageThisStudent && isWithdrawn ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Archive aria-hidden="true" />
+                Archive student
+              </Button>
+            ) : null}
           </div>
         </CardHeader>
 
@@ -244,9 +322,17 @@ export function StudentProfile({ student }: { student: Student }) {
                       <p className="break-words text-xs text-muted-foreground">
                         {entry.reason}
                       </p>
+                      {entry.approvedBy ? (
+                        <p className="break-all text-xs text-muted-foreground">
+                          Approved by: {entry.approvedBy}
+                        </p>
+                      ) : null}
                     </div>
-                    <div className="flex shrink-0 items-center gap-3 text-xs tabular-nums text-muted-foreground">
+                    <div className="flex shrink-0 flex-wrap items-center gap-3 text-xs tabular-nums text-muted-foreground">
                       <span>Prev Roll {entry.previousRollNumber}</span>
+                      {entry.newRollNumber !== undefined ? (
+                        <span>New Roll: {entry.newRollNumber}</span>
+                      ) : null}
                       <span>{entry.transferredAt}</span>
                     </div>
                   </li>
@@ -260,10 +346,11 @@ export function StudentProfile({ student }: { student: Student }) {
       <StudentDocuments
         studentId={student.id}
         documents={student.documents ?? []}
-        readOnly={isWithdrawn}
+        readOnly={isWithdrawn || !canManageThisStudent}
+        readOnlyReason={isWithdrawn ? "withdrawn" : "unauthorized"}
       />
 
-      {editOpen && !isWithdrawn ? (
+      {editOpen && canManageThisStudent && !isWithdrawn ? (
         <StudentFormDialog
           key={student.id}
           open={editOpen}
@@ -272,16 +359,17 @@ export function StudentProfile({ student }: { student: Student }) {
         />
       ) : null}
 
-      {transferOpen && !isWithdrawn && isActive ? (
+      {transferOpen && canTransferThisStudent && !isWithdrawn && isActive ? (
         <TransferBranchDialog
           key={`${student.id}-${branch}`}
           open={transferOpen}
           onOpenChange={setTransferOpen}
           student={student}
+          targetBranches={transferTargetBranches}
         />
       ) : null}
 
-      {withdrawOpen && !isWithdrawn ? (
+      {withdrawOpen && canManageThisStudent && !isWithdrawn ? (
         <WithdrawStudentDialog
           key={student.id}
           open={withdrawOpen}
@@ -290,13 +378,13 @@ export function StudentProfile({ student }: { student: Student }) {
         />
       ) : null}
 
-      {deleteOpen ? (
+      {deleteOpen && canManageThisStudent && isWithdrawn ? (
         <DeleteStudentDialog
           key={student.id}
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
           student={student}
-          onDeleted={() => router.replace("/students")}
+          onDeleted={() => router.replace("/students/archived")}
         />
       ) : null}
     </div>

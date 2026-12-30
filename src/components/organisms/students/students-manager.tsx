@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Archive,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
@@ -13,7 +14,6 @@ import {
   Plus,
   Search,
   SearchX,
-  Trash2,
   UserCheck,
   UserMinus,
   Users,
@@ -25,11 +25,18 @@ import { Button, buttonVariants } from "@/components/atoms/button";
 import { Card } from "@/components/atoms/card";
 import { OverviewStat } from "@/components/molecules/overview-stat";
 import { Input } from "@/components/atoms/input";
+import { PERMISSIONS } from "@/constants/rbac";
 import { useCurrentUser } from "@/hooks/use-permission";
-import { canAccessRoute } from "@/lib/rbac";
+import {
+  canAccessRoute,
+  hasAnyPermission,
+  hasPermission,
+  hasRole,
+} from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 import { CLASS_NAMES, DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import type { StudentPage } from "@/services/students/students.service";
+import type { AuthUser } from "@/types/rbac/rbac.types";
 import type { Student, StudentBranch } from "@/types/students/student.types";
 import { DeleteStudentDialog } from "./delete-student-dialog";
 import { PromoteStudentsDialog } from "./promote-students-dialog";
@@ -44,9 +51,41 @@ function getInitials(name: string): string {
 
 
 
+const STUDENTS_MANAGE_PERMISSIONS = [
+  PERMISSIONS.STUDENTS_FULL_ACCESS,
+  PERMISSIONS.STUDENTS_MANAGE,
+] as const;
+
+function resolveStudentBranch(branch?: StudentBranch): StudentBranch {
+  return branch && DEMO_BRANCHES.includes(branch) ? branch : DEMO_BRANCHES[0];
+}
+
+function canManageStudentBranch(
+  user: AuthUser | null,
+  branch: StudentBranch,
+): boolean {
+  if (!user || !hasAnyPermission(user, STUDENTS_MANAGE_PERMISSIONS)) {
+    return false;
+  }
+  if (hasRole(user, "SUPER_GROUP_ADMIN")) {
+    return (user.authorizedBranchIds ?? []).includes(branch);
+  }
+  if (hasPermission(user, PERMISSIONS.STUDENTS_MANAGE)) {
+    return Boolean(
+      user.branchId &&
+        DEMO_BRANCHES.includes(user.branchId as StudentBranch) &&
+        user.branchId === branch,
+    );
+  }
+  return false;
+}
+
 export function StudentsManager({ data }: { data: StudentPage }) {
   const user = useCurrentUser();
   const canViewRegisters = canAccessRoute(user, "/students/registers");
+  const canManageAnyBranch = DEMO_BRANCHES.some((branch) =>
+    canManageStudentBranch(user, branch),
+  );
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -200,20 +239,34 @@ export function StudentsManager({ data }: { data: StudentPage }) {
                 Registers
               </Link>
             ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPromoteOpen(true)}
-              className="h-9 px-3.5"
-            >
-              <ArrowUpRight aria-hidden="true" />
-              Promote students
-            </Button>
-            <Button onClick={openAdd} size="sm" className="h-9 px-3.5">
-              <Plus aria-hidden="true" />
-              Add student
-            </Button>
+            {canManageAnyBranch ? (
+              <>
+                <Link
+                  href="/students/archived"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "h-9 px-3.5",
+                  )}
+                >
+                  <Archive aria-hidden="true" />
+                  Archived
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPromoteOpen(true)}
+                  className="h-9 px-3.5"
+                >
+                  <ArrowUpRight aria-hidden="true" />
+                  Promote students
+                </Button>
+                <Button onClick={openAdd} size="sm" className="h-9 px-3.5">
+                  <Plus aria-hidden="true" />
+                  Add student
+                </Button>
+              </>
+            ) : null}
           </div>
         </div>
 
@@ -343,6 +396,10 @@ export function StudentsManager({ data }: { data: StudentPage }) {
                 data.items.map((s) => {
                   const isWithdrawn = Boolean(s.withdrawnAt);
                   const isActive = s.status === "active";
+                  const canManageRow = canManageStudentBranch(
+                    user,
+                    resolveStudentBranch(s.branch),
+                  );
                   const primaryGuardian = s.guardians[0];
                   const extraGuardians = Math.max(0, s.guardians.length - 1);
 
@@ -433,7 +490,7 @@ export function StudentsManager({ data }: { data: StudentPage }) {
                           >
                             <Eye aria-hidden="true" />
                           </Link>
-                          {!isWithdrawn ? (
+                          {canManageRow && !isWithdrawn ? (
                             <Button
                               type="button"
                               variant="ghost"
@@ -445,16 +502,18 @@ export function StudentsManager({ data }: { data: StudentPage }) {
                               <Pencil aria-hidden="true" />
                             </Button>
                           ) : null}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setDeleting(s)}
-                            aria-label={`Delete ${s.name}`}
-                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 aria-hidden="true" />
-                          </Button>
+                          {canManageRow && isWithdrawn ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => setDeleting(s)}
+                              aria-label={`Archive ${s.name}`}
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <Archive aria-hidden="true" />
+                            </Button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -516,7 +575,7 @@ export function StudentsManager({ data }: { data: StudentPage }) {
         </div>
       </Card>
 
-      {dialogOpen ? (
+      {dialogOpen && canManageAnyBranch ? (
         <StudentFormDialog
           key={editing?.id ?? "new"}
           open={dialogOpen}
@@ -525,7 +584,9 @@ export function StudentsManager({ data }: { data: StudentPage }) {
         />
       ) : null}
 
-      {deleting ? (
+      {deleting &&
+      Boolean(deleting.withdrawnAt) &&
+      canManageStudentBranch(user, resolveStudentBranch(deleting.branch)) ? (
         <DeleteStudentDialog
           key={deleting.id}
           open
@@ -536,7 +597,7 @@ export function StudentsManager({ data }: { data: StudentPage }) {
         />
       ) : null}
 
-      {promoteOpen ? (
+      {promoteOpen && canManageAnyBranch ? (
         <PromoteStudentsDialog
           open={promoteOpen}
           onOpenChange={setPromoteOpen}

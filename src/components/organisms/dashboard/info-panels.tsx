@@ -33,7 +33,7 @@ export function RecentActivity({ items }: { items: Activity[] }) {
             Recent Activity &amp; Notifications
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Latest school updates and activities.
+            DEMO DATA · Latest school updates and activities.
           </p>
         </div>
         <Link href="/reports" className="shrink-0 text-xs font-semibold text-link hover:text-link-hover hover:underline">

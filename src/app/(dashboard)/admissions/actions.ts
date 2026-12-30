@@ -17,6 +17,7 @@ import {
 import { requireAuth } from "@/lib/route-guard";
 import { hasRole } from "@/lib/rbac";
 import { studentSchema } from "@/schemas/students/student.schema";
+import { resolveStudentScope } from "@/services/students/students.queries";
 import { createStudent } from "@/services/students/students.service";
 import type { ActionResult } from "@/types/action-result";
 
@@ -183,9 +184,24 @@ export async function convertEnquiryAction(
       };
     }
 
+    const scopeRes = resolveStudentScope(auth.user);
+    if (!scopeRes.ok) {
+      return { ok: false, message: scopeRes.message };
+    }
+    if (!scopeRes.data.allowedBranches.includes(parsed.data.branch)) {
+      return {
+        ok: false,
+        message: "You are not authorized to add students in this branch.",
+        fieldErrors: { branch: "Select a branch within your authorized scope." },
+      };
+    }
+
     // Reuse existing student creation logic so admissionNo and rollNumber match Students.
-    const student = await createStudent(parsed.data);
-    const marked = await markAdmissionConverted(enquiryId, student.id);
+    const studentRes = await createStudent(parsed.data, scopeRes.data);
+    if (!studentRes.ok) {
+      return { ok: false, message: studentRes.message };
+    }
+    const marked = await markAdmissionConverted(enquiryId, studentRes.data.id);
     if (!marked.ok) {
       return { ok: false, message: marked.message };
     }

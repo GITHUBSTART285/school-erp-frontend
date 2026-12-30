@@ -184,7 +184,7 @@ const CHARTS: DashboardCharts = {
     { day: "Sun", value: 94 },
   ],
 
-  // Monthly fee collection (â‚¹ lakh)
+  // Monthly fee collection (₹ lakh) — demo data
   fees: [
     { month: "Apr", amount: 4.2 },
     { month: "May", amount: 4.8 },
@@ -195,30 +195,9 @@ const CHARTS: DashboardCharts = {
     { month: "Oct", amount: 8.4 },
   ],
 
-  // City / branch comparison
-  branchComparison: [
-    {
-      branchId: "demo-branch-1",
-      branchName: "Branch A",
-      students: 520,
-      attendance: 95,
-      feeCollection: 420000,
-    },
-    {
-      branchId: "demo-branch-2",
-      branchName: "Branch B",
-      students: 430,
-      attendance: 93,
-      feeCollection: 310000,
-    },
-    {
-      branchId: "demo-branch-3",
-      branchName: "Branch C",
-      students: 298,
-      attendance: 94,
-      feeCollection: 110000,
-    },
-  ],
+  // City / branch comparison — populated dynamically from organization-scoped
+  // branches in getDashboardSnapshot() with null metrics until backend API is connected.
+  branchComparison: [],
 
   // Admission conversion funnel
   admissionsFunnel: [
@@ -228,7 +207,7 @@ const CHARTS: DashboardCharts = {
     { stage: "Admissions", count: 72 },
   ],
 
-  // Monthly income vs expenses (â‚¹)
+  // Monthly income vs expenses (₹) — demo data
   financeCashflow: [
     { month: "Apr", income: 420000, expenses: 260000 },
     { month: "May", income: 480000, expenses: 280000 },
@@ -268,34 +247,30 @@ const ACTIVITIES: Activity[] = [
   {
     id: "activity-1",
     type: "admission",
-    text: "New admission recorded",
+    text: "New admission recorded (demo)",
     time: "2 hrs ago",
     actor: "Admin",
-    branchName: "Branch A",
   },
   {
     id: "activity-2",
     type: "payment",
-    text: "Fee payment received: ₹25,000",
+    text: "Fee payment received: ₹25,000 (demo)",
     time: "3 hrs ago",
     actor: "Accounts",
-    branchName: "Branch A",
   },
   {
     id: "activity-3",
     type: "attendance",
-    text: `Attendance updated for ${CLASS_NAMES[10]}`,
+    text: `Attendance updated for ${CLASS_NAMES[10]} (demo)`,
     time: "4 hrs ago",
     actor: "Teacher",
-    branchName: "Branch B",
   },
   {
     id: "activity-4",
     type: "announcement",
-    text: "Parent-teacher meeting announcement",
+    text: "Parent-teacher meeting announcement (demo)",
     time: "5 hrs ago",
     actor: "Admin",
-    branchName: "Branch A",
   },
 ];
 
@@ -342,6 +317,19 @@ const EVENTS: EventItem[] = [
 // --------------------------------------------------
 // Dashboard service functions
 // --------------------------------------------------
+//
+// REQUIRED TENANT-SCOPED CACHING STRATEGY (before Spring Boot integration):
+// - These helpers currently use global `"use cache"` ONLY for single-org
+//   development demo data and are unreachable in production (getDashboardSnapshot
+//   fails closed with UNAVAILABLE outside NODE_ENV === "development").
+// - Do NOT reuse unscoped `"use cache"` once real multi-tenant backend data is
+//   connected. Either:
+//     1) Fetch dynamically per request (no `"use cache"`) after verifying session
+//        and authorization, OR
+//     2) Use `"use cache: private"` / explicit cache keys containing
+//        `(organizationId, branchId ?? "all", academicYearId)` with matching
+//        tenant-scoped tags like `org:${organizationId}:dashboard` and short TTLs.
+// - Never allow cached responses to be shared across organizations or roles.
 
 export async function getDashboardSummary(): Promise<
   ApiResponse<DashboardSummary>
@@ -588,6 +576,16 @@ export async function getDashboardSnapshot(
       getUpcomingEvents(),
     ]);
 
+  const branchComparison = branches.map((branch) => ({
+    branchId: branch.id,
+    branchName: branch.name,
+    branchCode: branch.code,
+    isActive: branch.isActive,
+    students: null,
+    attendance: null,
+    feeCollection: null,
+  }));
+
   return {
     ok: true,
     data: {
@@ -596,7 +594,10 @@ export async function getDashboardSnapshot(
       unavailableReason: null,
       isDemoData: true,
       summary: summaryRes.data,
-      charts: chartsRes.data,
+      charts: {
+        ...chartsRes.data,
+        branchComparison,
+      },
       activities: activitiesRes.data,
       attention: attentionRes.data,
       events: eventsRes.data,
