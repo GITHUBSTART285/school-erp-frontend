@@ -133,3 +133,62 @@ export type EventItem = {
   title: string;
   meta: string;
 };
+
+export type DashboardBranchOption = {
+  id: string;
+  name: string;
+  code: string;
+  isActive: boolean;
+};
+
+export type DashboardAcademicYearOption = {
+  id: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  status: "active" | "upcoming" | "closed";
+  isLocked: boolean;
+};
+
+export type DashboardContext = {
+  organizationId: string;
+  organizationName: string;
+  branches: DashboardBranchOption[];
+  academicYears: DashboardAcademicYearOption[];
+  selectedBranchId: string | null;
+  selectedBranch: DashboardBranchOption | null;
+  selectedAcademicYearId: string | null;
+  selectedAcademicYear: DashboardAcademicYearOption | null;
+  isOrganizationWide: boolean;
+  isActiveAcademicYear: boolean;
+};
+
+export type DashboardContextErrorCode =
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "VALIDATION"
+  | "UNAVAILABLE";
+
+export type DashboardSnapshot = {
+  context: DashboardContext;
+  /** True only when development demo metrics are safe to display for the selected context. */
+  hasMetrics: boolean;
+  unavailableReason: string | null;
+  isDemoData: boolean;
+  summary: DashboardSummary | null;
+  charts: DashboardCharts | null;
+  activities: Activity[];
+  attention: AttentionItem[];
+  events: EventItem[];
+};
+
+export type DashboardSnapshotResult =
+  | { ok: true; data: DashboardSnapshot }
+  | {
+      ok: false;
+      code: DashboardContextErrorCode;
+      message: string;
+      context?: DashboardContext;
+    };

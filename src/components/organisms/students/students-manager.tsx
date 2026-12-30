@@ -25,6 +25,8 @@ import { Button, buttonVariants } from "@/components/atoms/button";
 import { Card } from "@/components/atoms/card";
 import { OverviewStat } from "@/components/molecules/overview-stat";
 import { Input } from "@/components/atoms/input";
+import { useCurrentUser } from "@/hooks/use-permission";
+import { canAccessRoute } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 import { CLASS_NAMES, DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import type { StudentPage } from "@/services/students/students.service";
@@ -43,6 +45,8 @@ function getInitials(name: string): string {
 
 
 export function StudentsManager({ data }: { data: StudentPage }) {
+  const user = useCurrentUser();
+  const canViewRegisters = canAccessRoute(user, "/students/registers");
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -184,16 +188,18 @@ export function StudentsManager({ data }: { data: StudentPage }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            <Link
-              href="/students/registers"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "h-9 px-3.5",
-              )}
-            >
-              <FileSpreadsheet aria-hidden="true" />
-              Registers
-            </Link>
+            {canViewRegisters ? (
+              <Link
+                href="/students/registers"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "h-9 px-3.5",
+                )}
+              >
+                <FileSpreadsheet aria-hidden="true" />
+                Registers
+              </Link>
+            ) : null}
             <Button
               type="button"
               variant="outline"
