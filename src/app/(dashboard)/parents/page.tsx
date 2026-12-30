@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Users } from "lucide-react";
+import { AlertTriangle, Users } from "lucide-react";
 
 import { Badge } from "@/components/atoms/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/atoms/card";
@@ -13,7 +13,10 @@ import { PERMISSIONS } from "@/constants/rbac";
 import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
 import { canAccessRoute, hasAnyPermission } from "@/lib/rbac";
-import { getParentsList } from "@/services/students/students.queries";
+import {
+  getParentsList,
+  resolveStudentScope,
+} from "@/services/students/students.queries";
 
 export const metadata: Metadata = {
   title: "Parents",
@@ -45,8 +48,80 @@ async function ParentsContent() {
     );
   }
 
-  const allParents = await getParentsList();
   const isStaff = hasAnyPermission(user, STAFF_PARENTS_PERMISSIONS);
+  const scopeRes = resolveStudentScope(user, {
+    allowAllBranchesForLinkedAccess: !isStaff,
+  });
+  if (!scopeRes.ok) {
+    if (scopeRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Parents directory unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {scopeRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Parents access restricted"
+          description={scopeRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
+  const parentsRes = await getParentsList(scopeRes.data);
+  if (!parentsRes.ok) {
+    if (parentsRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Parents directory unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {parentsRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Parents access restricted"
+          description={parentsRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
+  const allParents = parentsRes.data;
   const linkedIds = new Set(user.linkedStudentIds ?? []);
   const parents = isStaff
     ? allParents

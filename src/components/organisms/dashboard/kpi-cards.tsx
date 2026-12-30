@@ -1,4 +1,4 @@
-﻿import {
+import {
   Briefcase,
   CalendarCheck,
   CircleAlert,
@@ -67,6 +67,9 @@ export function KpiCards({ items }: { items: Kpi[] }) {
 
   return (
     <div className="space-y-3">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        DEMO DATA · Backend integration pending
+      </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {primary.map((kpi) => (
           <PrimaryCard key={kpi.key} kpi={kpi} />

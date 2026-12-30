@@ -2,36 +2,53 @@
 
 import { revalidatePath } from "next/cache";
 
-import { PERMISSIONS } from "@/constants/rbac";
+import { getCurrentUser } from "@/lib/auth-session";
 import {
   canAssignRolesInBranch,
   canRegisterInBranch,
   canRegisterUsers,
 } from "@/lib/rbac";
-import { requirePermission } from "@/lib/route-guard";
 import { registerUserSchema } from "@/schemas/users/register-user.schema";
+import {
+  validateAssignedRegions,
+  validateStudentLinks,
+} from "@/services/users/user-management.service";
 import {
   getAvailableBranches,
   submitUserRegistration,
 } from "@/services/users/user-registration.service";
 import type { ActionResult } from "@/types/action-result";
+import type { UserManagementErrorCode } from "@/types/users/user-management.types";
 
 /**
  * Server-side user registration action.
- * Enforces fail-closed auth, registration permission, branch/region scope,
- * and approved role-assignment hierarchy before touching the service boundary.
+ * Enforces fail-closed auth, registration permission, organization identity,
+ * branch/region scope, and approved role-assignment hierarchy before touching
+ * the service boundary.
  */
 export async function registerUserAction(
   raw: unknown,
-): Promise<ActionResult & { loginId?: string }> {
-  const auth = await requirePermission(PERMISSIONS.USERS_REGISTER);
-  if (!auth.ok) {
-    return { ok: false, message: auth.message };
-  }
-  if (!canRegisterUsers(auth.user)) {
+): Promise<ActionResult & { code?: UserManagementErrorCode; loginId?: string }> {
+  const user = await getCurrentUser();
+  if (!user) {
     return {
       ok: false,
+      code: "UNAUTHENTICATED",
+      message: "Authentication required.",
+    };
+  }
+  if (!canRegisterUsers(user)) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
       message: "Only Super / Group Admin accounts can register users and assign roles.",
+    };
+  }
+  if (!user.organizationId?.trim()) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
     };
   }
 
@@ -44,6 +61,7 @@ export async function registerUserAction(
     }
     return {
       ok: false,
+      code: "VALIDATION",
       message: "Please fix the highlighted fields.",
       fieldErrors,
     };
@@ -53,14 +71,16 @@ export async function registerUserAction(
   if (branches.length === 0) {
     return {
       ok: false,
+      code: "UNAVAILABLE",
       message:
         "School branch data is unavailable because the backend is not connected yet. No account was created.",
     };
   }
 
-  if (!canRegisterInBranch(auth.user, parsed.data.branchId, branches)) {
+  if (!canRegisterInBranch(user, parsed.data.branchId, branches)) {
     return {
       ok: false,
+      code: "FORBIDDEN",
       message: "You are not authorized to register users in the selected branch.",
       fieldErrors: {
         branchId: "Select a branch within your authorized scope.",
@@ -70,7 +90,7 @@ export async function registerUserAction(
 
   if (
     !canAssignRolesInBranch(
-      auth.user,
+      user,
       parsed.data.roles,
       parsed.data.branchId,
       branches,
@@ -78,6 +98,7 @@ export async function registerUserAction(
   ) {
     return {
       ok: false,
+      code: "FORBIDDEN",
       message:
         "One or more selected roles cannot be assigned within this branch.",
       fieldErrors: {
@@ -86,8 +107,33 @@ export async function registerUserAction(
     };
   }
 
+  const linkCheck = await validateStudentLinks(user, parsed.data, branches);
+  if (!linkCheck.ok) {
+    return {
+      ok: false,
+      code: linkCheck.code,
+      message: linkCheck.message,
+      fieldErrors: linkCheck.fieldErrors,
+    };
+  }
+
+  const regionCheck = await validateAssignedRegions(user, parsed.data);
+  if (!regionCheck.ok) {
+    return {
+      ok: false,
+      code: regionCheck.code,
+      message: regionCheck.message,
+      fieldErrors: regionCheck.fieldErrors,
+    };
+  }
+
   try {
-    const result = await submitUserRegistration(parsed.data);
+    const result = await submitUserRegistration({
+      ...parsed.data,
+      assignedRegionIds: regionCheck.data,
+      studentId: linkCheck.data.studentId,
+      linkedStudentIds: linkCheck.data.linkedStudentIds,
+    });
     if (result.ok) {
       revalidatePath("/settings/users");
     }

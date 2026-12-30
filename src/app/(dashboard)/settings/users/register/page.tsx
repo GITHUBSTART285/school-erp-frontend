@@ -20,6 +20,10 @@ import { RegisterUserForm } from "@/components/organisms/users/register-user-for
 import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
 import { canRegisterUsers, getRegisterableBranches } from "@/lib/rbac";
+import {
+  listAssignableRegions,
+  listLinkableStudents,
+} from "@/services/users/user-management.service";
 import { getAvailableBranches } from "@/services/users/user-registration.service";
 
 export const metadata: Metadata = {
@@ -34,12 +38,16 @@ async function RegisterUserContent() {
     redirect("/login");
   }
 
-  if (!canRegisterUsers(user)) {
+  if (!canRegisterUsers(user) || !user.organizationId?.trim()) {
     return (
       <div className="space-y-component py-4">
         <UnauthorizedState
           title="Registration access restricted"
-          description="Only Super / Group Admin accounts can register users and assign roles."
+          description={
+            !canRegisterUsers(user)
+              ? "Only Super / Group Admin accounts can register users and assign roles."
+              : "Your account is missing an authorized organization identity."
+          }
           backHref={getPostLoginRoute(user)}
           backLabel="Go to your workspace"
         />
@@ -49,6 +57,12 @@ async function RegisterUserContent() {
 
   const branches = await getAvailableBranches();
   const registerableBranches = getRegisterableBranches(user, branches);
+  const [linkableRes, regionsRes] = await Promise.all([
+    listLinkableStudents(user, branches),
+    listAssignableRegions(user),
+  ]);
+  const linkableStudents = linkableRes.ok ? linkableRes.data : [];
+  const assignableRegions = regionsRes.ok ? regionsRes.data : [];
 
   return (
     <div className="space-y-component">
@@ -92,6 +106,8 @@ async function RegisterUserContent() {
       <RegisterUserForm
         currentUser={user}
         registerableBranches={registerableBranches}
+        linkableStudents={linkableStudents}
+        assignableRegions={assignableRegions}
       />
     </div>
   );

@@ -117,6 +117,25 @@ function isAllowedDocumentFile(fileName: string, fileType: string): boolean {
   return Boolean(allowedExts && allowedExts.includes(ext));
 }
 
+function hasAsciiControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function isSafeDocumentFileName(fileName: string): boolean {
+  if (hasAsciiControlChars(fileName)) return false;
+  const trimmed = fileName.trim();
+  if (!trimmed) return false;
+  return (
+    !trimmed.includes("/") &&
+    !trimmed.includes("\\") &&
+    !trimmed.includes("..")
+  );
+}
+
 export const studentDocumentNameSchema = z
   .string()
   .trim()
@@ -128,9 +147,17 @@ export const studentDocumentMetaSchema = z
     name: studentDocumentNameSchema,
     fileName: z
       .string()
+      .refine(
+        (value) => !hasAsciiControlChars(value),
+        "File name cannot contain control characters.",
+      )
       .trim()
       .min(1, "Select a file.")
-      .max(255, "File name must be 255 characters or fewer."),
+      .max(255, "File name must be 255 characters or fewer.")
+      .refine(
+        isSafeDocumentFileName,
+        "File name cannot contain slashes or path traversal sequences ('..').",
+      ),
     fileType: z.enum(ALLOWED_DOCUMENT_MIME_TYPES, {
       message: "Only PDF, JPG, JPEG, and PNG files are allowed.",
     }),
@@ -156,6 +183,11 @@ export const studentDocumentFormSchema = z.object({
     .custom<File | null>((value) => value instanceof File, {
       message: "Select a PDF, JPG, JPEG, or PNG file.",
     })
+    .refine(
+      (file): file is File =>
+        file instanceof File && isSafeDocumentFileName(file.name),
+      "File name cannot be empty or contain slashes, '..', or control characters.",
+    )
     .refine(
       (file): file is File =>
         file instanceof File &&

@@ -1,10 +1,9 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { PERMISSIONS } from "@/constants/rbac";
-import { hasPermission, hasRole } from "@/lib/rbac";
-import { requireAnyPermission } from "@/lib/route-guard";
-import type { AuthUser } from "@/types/rbac/rbac.types";
+import { getCurrentUser } from "@/lib/auth-session";
+import { hasAnyPermission, hasPermission, hasRole } from "@/lib/rbac";
 import {
   DEMO_BRANCHES,
   promoteStudentsSchema,
@@ -13,6 +12,11 @@ import {
   transferBranchSchema,
   withdrawStudentSchema,
 } from "@/schemas/students/student.schema";
+import { isDevAuthEnabled } from "@/services/dev/dev-auth.store";
+import {
+  canRegionalHeadTransferBetween,
+  resolveStudentScope,
+} from "@/services/students/students.queries";
 import {
   addStudentDocument,
   createStudent,
@@ -21,17 +25,22 @@ import {
   getStudentById,
   promoteStudents,
   removeStudentDocument,
+  restoreStudent,
   searchGuardians,
   transferStudentBranch,
   updateStudent,
   withdrawStudent,
   type GuardianOption,
+  type StudentScope,
+  type StudentServiceErrorCode,
 } from "@/services/students/students.service";
+import type { ActionResult } from "@/types/action-result";
+import type { AuthUser, PermissionId } from "@/types/rbac/rbac.types";
 import type { Student, StudentBranch } from "@/types/students/student.types";
 
-export type ActionResult =
-  | { ok: true }
-  | { ok: false; message: string; fieldErrors?: Record<string, string> };
+export type StudentActionResult = ActionResult & {
+  code?: StudentServiceErrorCode;
+};
 
 const STUDENTS_MANAGE_PERMISSIONS = [
   PERMISSIONS.STUDENTS_FULL_ACCESS,
@@ -52,6 +61,9 @@ const STUDENTS_STAFF_READ_PERMISSIONS = [
   PERMISSIONS.STUDENTS_ASSIGNED_CLASSES,
 ] as const;
 
+const UNAVAILABLE_MESSAGE =
+  "Student service is not connected yet. Demo storage is disabled in production.";
+
 function resolveStudentBranch(student: Pick<Student, "branch">): StudentBranch {
   return student.branch && DEMO_BRANCHES.includes(student.branch)
     ? student.branch
@@ -63,7 +75,11 @@ function canManageStudentBranch(user: AuthUser, branch: StudentBranch): boolean 
     return (user.authorizedBranchIds ?? []).includes(branch);
   }
   if (hasPermission(user, PERMISSIONS.STUDENTS_MANAGE)) {
-    return Boolean(user.branchId && user.branchId === branch);
+    return Boolean(
+      user.branchId &&
+        DEMO_BRANCHES.includes(user.branchId as StudentBranch) &&
+        user.branchId === branch,
+    );
   }
   return false;
 }
@@ -77,12 +93,51 @@ function canApproveStudentTransfer(
     const allowed = new Set(user.authorizedBranchIds ?? []);
     return allowed.has(sourceBranch) && allowed.has(targetBranch);
   }
-  return hasPermission(user, PERMISSIONS.STUDENTS_APPROVE_TRANSFER);
+  if (hasRole(user, "CITY_REGIONAL_HEAD")) {
+    return (
+      hasPermission(user, PERMISSIONS.STUDENTS_APPROVE_TRANSFER) &&
+      canRegionalHeadTransferBetween(user, sourceBranch, targetBranch)
+    );
+  }
+  return false;
 }
 
-export async function saveStudentAction(id: string | null, raw: unknown): Promise<ActionResult> {
-  const auth = await requireAnyPermission(STUDENTS_MANAGE_PERMISSIONS);
-  if (!auth.ok) return { ok: false, message: auth.message };
+async function authorizeStudentAction(
+  permissions: readonly PermissionId[],
+): Promise<
+  | { ok: true; user: AuthUser; scope: StudentScope }
+  | { ok: false; code: StudentServiceErrorCode; message: string }
+> {
+  if (!isDevAuthEnabled()) {
+    return { ok: false, code: "UNAVAILABLE", message: UNAVAILABLE_MESSAGE };
+  }
+
+  const user = await getCurrentUser();
+  if (!user) {
+    return {
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "Authentication required.",
+    };
+  }
+  if (!hasAnyPermission(user, permissions)) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "You do not have permission to perform this action.",
+    };
+  }
+  const scopeRes = resolveStudentScope(user);
+  if (!scopeRes.ok) return scopeRes;
+  return { ok: true, user, scope: scopeRes.data };
+}
+
+export async function saveStudentAction(
+  id: string | null,
+  raw: unknown,
+): Promise<StudentActionResult> {
+  const auth = await authorizeStudentAction(STUDENTS_MANAGE_PERMISSIONS);
+  if (!auth.ok) return { ok: false, code: auth.code, message: auth.message };
 
   const parsed = studentSchema.safeParse(raw);
   if (!parsed.success) {
@@ -91,38 +146,61 @@ export async function saveStudentAction(id: string | null, raw: unknown): Promis
       const key = issue.path.map(String).join(".");
       if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
     }
-    return { ok: false, message: "Please fix the highlighted fields.", fieldErrors };
+    return {
+      ok: false,
+      code: "VALIDATION",
+      message: "Please fix the highlighted fields.",
+      fieldErrors,
+    };
   }
 
   try {
     if (id) {
-      const existing = await getStudentById(id);
-      if (!existing) return { ok: false, message: "Student not found." };
+      const existingRes = await getStudentById(id, auth.scope);
+      if (!existingRes.ok) {
+        return { ok: false, code: existingRes.code, message: existingRes.message };
+      }
+      const existing = existingRes.data;
       if (existing.withdrawnAt) {
-        return { ok: false, message: "Withdrawn students cannot be edited." };
+        return {
+          ok: false,
+          code: "VALIDATION",
+          message: "Withdrawn students cannot be edited.",
+        };
       }
       const currentBranch = resolveStudentBranch(existing);
       if (!canManageStudentBranch(auth.user, currentBranch)) {
-        return { ok: false, message: "You are not authorized to manage students in this branch." };
+        return {
+          ok: false,
+          code: "FORBIDDEN",
+          message: "You are not authorized to manage students in this branch.",
+        };
       }
       if (parsed.data.branch !== currentBranch) {
         return {
           ok: false,
+          code: "VALIDATION",
           message: "Branch can only be changed through Transfer.",
           fieldErrors: { branch: "Branch can only be changed through Transfer." },
         };
       }
-      const updated = await updateStudent(id, parsed.data);
-      if (!updated) return { ok: false, message: "Student not found." };
+      const updated = await updateStudent(id, parsed.data, auth.scope);
+      if (!updated.ok) {
+        return { ok: false, code: updated.code, message: updated.message };
+      }
     } else {
       if (!canManageStudentBranch(auth.user, parsed.data.branch)) {
         return {
           ok: false,
+          code: "FORBIDDEN",
           message: "You are not authorized to add students in this branch.",
           fieldErrors: { branch: "Select a branch within your authorized scope." },
         };
       }
-      await createStudent(parsed.data);
+      const created = await createStudent(parsed.data, auth.scope);
+      if (!created.ok) {
+        return { ok: false, code: created.code, message: created.message };
+      }
     }
   } catch {
     return { ok: false, message: "Could not save student. Please try again." };
@@ -135,9 +213,9 @@ export async function saveStudentAction(id: string | null, raw: unknown): Promis
 export async function addStudentDocumentAction(
   studentId: string,
   raw: unknown,
-): Promise<ActionResult> {
-  const auth = await requireAnyPermission(STUDENTS_MANAGE_PERMISSIONS);
-  if (!auth.ok) return { ok: false, message: auth.message };
+): Promise<StudentActionResult> {
+  const auth = await authorizeStudentAction(STUDENTS_MANAGE_PERMISSIONS);
+  if (!auth.ok) return { ok: false, code: auth.code, message: auth.message };
 
   const parsed = studentDocumentMetaSchema.safeParse(raw);
   if (!parsed.success) {
@@ -148,22 +226,36 @@ export async function addStudentDocumentAction(
     }
     return {
       ok: false,
+      code: "VALIDATION",
       message: "Please fix the highlighted document fields.",
       fieldErrors,
     };
   }
 
   try {
-    const existing = await getStudentById(studentId);
-    if (!existing) return { ok: false, message: "Student not found." };
+    const existingRes = await getStudentById(studentId, auth.scope);
+    if (!existingRes.ok) {
+      return { ok: false, code: existingRes.code, message: existingRes.message };
+    }
+    const existing = existingRes.data;
     if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing))) {
-      return { ok: false, message: "You are not authorized to manage documents in this branch." };
+      return {
+        ok: false,
+        code: "FORBIDDEN",
+        message: "You are not authorized to manage documents in this branch.",
+      };
     }
     if (existing.withdrawnAt) {
-      return { ok: false, message: "Documents cannot be added for a withdrawn student." };
+      return {
+        ok: false,
+        code: "VALIDATION",
+        message: "Documents cannot be added for a withdrawn student.",
+      };
     }
-    const added = await addStudentDocument(studentId, parsed.data);
-    if (!added) return { ok: false, message: "Student not found." };
+    const added = await addStudentDocument(studentId, parsed.data, auth.scope);
+    if (!added.ok) {
+      return { ok: false, code: added.code, message: added.message };
+    }
   } catch {
     return { ok: false, message: "Could not save document metadata. Please try again." };
   }
@@ -175,21 +267,38 @@ export async function addStudentDocumentAction(
 export async function removeStudentDocumentAction(
   studentId: string,
   documentId: string,
-): Promise<ActionResult> {
-  const auth = await requireAnyPermission(STUDENTS_MANAGE_PERMISSIONS);
-  if (!auth.ok) return { ok: false, message: auth.message };
+): Promise<StudentActionResult> {
+  const auth = await authorizeStudentAction(STUDENTS_MANAGE_PERMISSIONS);
+  if (!auth.ok) return { ok: false, code: auth.code, message: auth.message };
 
   try {
-    const existing = await getStudentById(studentId);
-    if (!existing) return { ok: false, message: "Student not found." };
+    const existingRes = await getStudentById(studentId, auth.scope);
+    if (!existingRes.ok) {
+      return { ok: false, code: existingRes.code, message: existingRes.message };
+    }
+    const existing = existingRes.data;
     if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing))) {
-      return { ok: false, message: "You are not authorized to manage documents in this branch." };
+      return {
+        ok: false,
+        code: "FORBIDDEN",
+        message: "You are not authorized to manage documents in this branch.",
+      };
     }
     if (existing.withdrawnAt) {
-      return { ok: false, message: "Documents cannot be removed for a withdrawn student." };
+      return {
+        ok: false,
+        code: "VALIDATION",
+        message: "Documents cannot be removed for a withdrawn student.",
+      };
     }
-    const removed = await removeStudentDocument(studentId, documentId);
-    if (!removed) return { ok: false, message: "Document not found." };
+    const removed = await removeStudentDocument(
+      studentId,
+      documentId,
+      auth.scope,
+    );
+    if (!removed.ok) {
+      return { ok: false, code: removed.code, message: removed.message };
+    }
   } catch {
     return { ok: false, message: "Could not remove document. Please try again." };
   }
@@ -198,23 +307,69 @@ export async function removeStudentDocumentAction(
   return { ok: true };
 }
 
-export async function deleteStudentAction(id: string): Promise<ActionResult> {
-  const auth = await requireAnyPermission(STUDENTS_MANAGE_PERMISSIONS);
-  if (!auth.ok) return { ok: false, message: auth.message };
+export async function deleteStudentAction(
+  id: string,
+): Promise<StudentActionResult> {
+  const auth = await authorizeStudentAction(STUDENTS_MANAGE_PERMISSIONS);
+  if (!auth.ok) return { ok: false, code: auth.code, message: auth.message };
 
+  let deactivatedAccountId: string | null = null;
   try {
-    const existing = await getStudentById(id);
-    if (!existing) return { ok: false, message: "Student not found." };
-    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing))) {
-      return { ok: false, message: "You are not authorized to delete students in this branch." };
+    const existingRes = await getStudentById(id, auth.scope);
+    if (!existingRes.ok) {
+      return { ok: false, code: existingRes.code, message: existingRes.message };
     }
-    const removed = await deleteStudent(id);
-    if (!removed) return { ok: false, message: "Student not found." };
+    const existing = existingRes.data;
+    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing))) {
+      return {
+        ok: false,
+        code: "FORBIDDEN",
+        message: "You are not authorized to archive students in this branch.",
+      };
+    }
+    if (!existing.withdrawnAt) {
+      return {
+        ok: false,
+        code: "VALIDATION",
+        message: "Only withdrawn students can be archived. Withdraw the student first.",
+      };
+    }
+    const removed = await deleteStudent(id, auth.scope);
+    if (!removed.ok) {
+      return { ok: false, code: removed.code, message: removed.message };
+    }
+    deactivatedAccountId = removed.deactivatedAccountId ?? null;
   } catch {
-    return { ok: false, message: "Could not delete student. Please try again." };
+    return { ok: false, message: "Could not archive student. Please try again." };
   }
 
   updateTag("students");
+  revalidatePath("/students");
+  revalidatePath("/students/archived");
+  if (deactivatedAccountId) {
+    revalidatePath("/settings/users");
+  }
+  return { ok: true };
+}
+
+export async function restoreStudentAction(
+  id: string,
+): Promise<StudentActionResult> {
+  const auth = await authorizeStudentAction(STUDENTS_MANAGE_PERMISSIONS);
+  if (!auth.ok) return { ok: false, code: auth.code, message: auth.message };
+
+  try {
+    const restored = await restoreStudent(id, auth.scope);
+    if (!restored.ok) {
+      return { ok: false, code: restored.code, message: restored.message };
+    }
+  } catch {
+    return { ok: false, message: "Could not restore student. Please try again." };
+  }
+
+  updateTag("students");
+  revalidatePath("/students");
+  revalidatePath("/students/archived");
   return { ok: true };
 }
 
@@ -223,31 +378,48 @@ export async function getPromotionCandidatesAction(
   section: string,
   branch?: StudentBranch,
 ): Promise<Student[]> {
-  const auth = await requireAnyPermission(STUDENTS_MANAGE_PERMISSIONS);
+  const auth = await authorizeStudentAction(STUDENTS_MANAGE_PERMISSIONS);
   if (!auth.ok) return [];
-  const targetBranch = branch && DEMO_BRANCHES.includes(branch) ? branch : DEMO_BRANCHES[0];
-  if (!canManageStudentBranch(auth.user, targetBranch)) return [];
-  return getActiveStudentsByClassSection(className, section, targetBranch);
+  const targetBranch =
+    branch && DEMO_BRANCHES.includes(branch) ? branch : auth.scope.allowedBranches[0];
+  if (!targetBranch || !canManageStudentBranch(auth.user, targetBranch)) {
+    return [];
+  }
+  const result = await getActiveStudentsByClassSection(
+    className,
+    section,
+    targetBranch,
+    auth.scope,
+  );
+  return result.ok ? result.data : [];
 }
 
-export async function promoteStudentsAction(raw: unknown): Promise<ActionResult> {
-  const auth = await requireAnyPermission(STUDENTS_MANAGE_PERMISSIONS);
-  if (!auth.ok) return { ok: false, message: auth.message };
+export async function promoteStudentsAction(
+  raw: unknown,
+): Promise<StudentActionResult> {
+  const auth = await authorizeStudentAction(STUDENTS_MANAGE_PERMISSIONS);
+  if (!auth.ok) return { ok: false, code: auth.code, message: auth.message };
 
   const parsed = promoteStudentsSchema.safeParse(raw);
   if (!parsed.success) {
     const firstMessage =
       parsed.error.issues[0]?.message ?? "Please review the promotion details.";
-    return { ok: false, message: firstMessage };
+    return { ok: false, code: "VALIDATION", message: firstMessage };
   }
 
   if (!canManageStudentBranch(auth.user, parsed.data.branch)) {
-    return { ok: false, message: "You are not authorized to promote students in this branch." };
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "You are not authorized to promote students in this branch.",
+    };
   }
 
   try {
-    const result = await promoteStudents(parsed.data);
-    if (!result.ok) return { ok: false, message: result.message };
+    const result = await promoteStudents(parsed.data, auth.scope);
+    if (!result.ok) {
+      return { ok: false, code: result.code, message: result.message };
+    }
   } catch {
     return { ok: false, message: "Could not promote students. Please try again." };
   }
@@ -259,9 +431,9 @@ export async function promoteStudentsAction(raw: unknown): Promise<ActionResult>
 export async function withdrawStudentAction(
   id: string,
   raw: unknown,
-): Promise<ActionResult> {
-  const auth = await requireAnyPermission(STUDENTS_MANAGE_PERMISSIONS);
-  if (!auth.ok) return { ok: false, message: auth.message };
+): Promise<StudentActionResult> {
+  const auth = await authorizeStudentAction(STUDENTS_MANAGE_PERMISSIONS);
+  if (!auth.ok) return { ok: false, code: auth.code, message: auth.message };
 
   const parsed = withdrawStudentSchema.safeParse(raw);
   if (!parsed.success) {
@@ -272,19 +444,28 @@ export async function withdrawStudentAction(
     }
     return {
       ok: false,
+      code: "VALIDATION",
       message: "Please fix the highlighted withdrawal fields.",
       fieldErrors,
     };
   }
 
   try {
-    const existing = await getStudentById(id);
-    if (!existing) return { ok: false, message: "Student not found." };
-    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing))) {
-      return { ok: false, message: "You are not authorized to withdraw students in this branch." };
+    const existingRes = await getStudentById(id, auth.scope);
+    if (!existingRes.ok) {
+      return { ok: false, code: existingRes.code, message: existingRes.message };
     }
-    const result = await withdrawStudent(id, parsed.data);
-    if (!result.ok) return { ok: false, message: result.message };
+    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existingRes.data))) {
+      return {
+        ok: false,
+        code: "FORBIDDEN",
+        message: "You are not authorized to withdraw students in this branch.",
+      };
+    }
+    const result = await withdrawStudent(id, parsed.data, auth.scope);
+    if (!result.ok) {
+      return { ok: false, code: result.code, message: result.message };
+    }
   } catch {
     return { ok: false, message: "Could not withdraw student. Please try again." };
   }
@@ -296,17 +477,18 @@ export async function withdrawStudentAction(
 export async function searchGuardiansAction(
   query: string,
 ): Promise<GuardianOption[]> {
-  const auth = await requireAnyPermission(STUDENTS_STAFF_READ_PERMISSIONS);
+  const auth = await authorizeStudentAction(STUDENTS_STAFF_READ_PERMISSIONS);
   if (!auth.ok) return [];
-  return searchGuardians(query);
+  const result = await searchGuardians(query, auth.scope);
+  return result.ok ? result.data : [];
 }
 
 export async function transferStudentBranchAction(
   id: string,
   raw: unknown,
-): Promise<ActionResult> {
-  const auth = await requireAnyPermission(STUDENTS_TRANSFER_PERMISSIONS);
-  if (!auth.ok) return { ok: false, message: auth.message };
+): Promise<StudentActionResult> {
+  const auth = await authorizeStudentAction(STUDENTS_TRANSFER_PERMISSIONS);
+  if (!auth.ok) return { ok: false, code: auth.code, message: auth.message };
 
   const parsed = transferBranchSchema.safeParse(raw);
   if (!parsed.success) {
@@ -317,30 +499,46 @@ export async function transferStudentBranchAction(
     }
     return {
       ok: false,
+      code: "VALIDATION",
       message: "Please fix the highlighted transfer fields.",
       fieldErrors,
     };
   }
 
+  let syncedAccountId: string | null = null;
   try {
-    const existing = await getStudentById(id);
-    if (!existing) return { ok: false, message: "Student not found." };
-    const sourceBranch = resolveStudentBranch(existing);
+    const existingRes = await getStudentById(id, auth.scope);
+    if (!existingRes.ok) {
+      return { ok: false, code: existingRes.code, message: existingRes.message };
+    }
+    const sourceBranch = resolveStudentBranch(existingRes.data);
     if (
       !canApproveStudentTransfer(auth.user, sourceBranch, parsed.data.targetBranch)
     ) {
       return {
         ok: false,
+        code: "FORBIDDEN",
         message: "You are not authorized to approve transfers for these branches.",
       };
     }
-    const result = await transferStudentBranch(id, parsed.data);
-    if (!result.ok) return { ok: false, message: result.message };
+    const result = await transferStudentBranch(
+      id,
+      parsed.data,
+      auth.scope,
+      auth.user.id,
+    );
+    if (!result.ok) {
+      return { ok: false, code: result.code, message: result.message };
+    }
+    syncedAccountId = result.syncedAccountId ?? null;
   } catch {
     return { ok: false, message: "Could not transfer student. Please try again." };
   }
 
   updateTag("students");
+  if (syncedAccountId) {
+    revalidatePath("/settings/users");
+  }
   return { ok: true };
 }
 

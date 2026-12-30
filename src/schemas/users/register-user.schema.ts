@@ -1,6 +1,92 @@
 import { z } from "zod";
 import { userRolesSchema } from "@/schemas/rbac/rbac.schema";
 
+export const studentIdLinkSchema = z.string().trim().nullable().optional();
+
+export const linkedStudentIdsSchema = z
+  .array(z.string().trim().min(1, "Student ID cannot be empty."))
+  .transform((ids) => Array.from(new Set(ids)))
+  .optional();
+
+export const assignedRegionIdsSchema = z
+  .array(z.string().trim().min(1, "Region ID cannot be empty."))
+  .transform((ids) => Array.from(new Set(ids)))
+  .optional();
+
+export function validateAssignedRegionsForRole(
+  data: {
+    roles: readonly string[];
+    assignedRegionIds?: readonly string[];
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const role = data.roles.length === 1 ? data.roles[0] : null;
+  const hasRegions =
+    Array.isArray(data.assignedRegionIds) && data.assignedRegionIds.length > 0;
+  if (role !== "CITY_REGIONAL_HEAD" && hasRegions) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["assignedRegionIds"],
+      message:
+        "Assigned regions are only allowed for City / Regional Head accounts.",
+    });
+  }
+}
+
+export function validateStudentLinkFieldsForRole(
+  data: {
+    roles: readonly string[];
+    studentId?: string | null;
+    linkedStudentIds?: readonly string[];
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const role = data.roles.length === 1 ? data.roles[0] : null;
+  const hasStudentId =
+    typeof data.studentId === "string" && data.studentId.trim().length > 0;
+  const hasLinkedStudentIds =
+    Array.isArray(data.linkedStudentIds) && data.linkedStudentIds.length > 0;
+
+  if (role === "STUDENT") {
+    if (hasLinkedStudentIds) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["linkedStudentIds"],
+        message:
+          "Multiple linked students are only allowed for Parent / Guardian accounts.",
+      });
+    }
+    return;
+  }
+
+  if (role === "PARENT_GUARDIAN") {
+    if (hasStudentId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["studentId"],
+        message: "Single student ID is only allowed for Student accounts.",
+      });
+    }
+    return;
+  }
+
+  if (hasStudentId) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["studentId"],
+      message: "Student linkage is only allowed for Student accounts.",
+    });
+  }
+  if (hasLinkedStudentIds) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["linkedStudentIds"],
+      message:
+        "Linked students are only allowed for Parent / Guardian accounts.",
+    });
+  }
+}
+
 export const registerUserSchema = z
   .object({
     fullName: z
@@ -43,6 +129,12 @@ export const registerUserSchema = z
     roles: userRolesSchema,
 
     branchId: z.string().trim().min(1, "Select a school branch."),
+
+    studentId: studentIdLinkSchema,
+
+    linkedStudentIds: linkedStudentIdsSchema,
+
+    assignedRegionIds: assignedRegionIdsSchema,
   })
   .superRefine((data, ctx) => {
     if (data.password !== data.confirmPassword) {
@@ -52,6 +144,8 @@ export const registerUserSchema = z
         message: "Passwords do not match.",
       });
     }
+    validateStudentLinkFieldsForRole(data, ctx);
+    validateAssignedRegionsForRole(data, ctx);
   });
 
 export type RegisterUserInput = z.infer<typeof registerUserSchema>;

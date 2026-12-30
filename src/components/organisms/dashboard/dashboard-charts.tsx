@@ -117,42 +117,78 @@ function AreaPanel({
   );
 }
 
+function EmptyChartState({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div
+      role="status"
+      className="flex h-56 flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-muted/20 px-4 text-center"
+    >
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+        {description}
+      </p>
+    </div>
+  );
+}
+
 export function TrendCharts({ data }: { data: DashboardCharts }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <AreaPanel
-        title="Attendance trend"
-        action="This week"
-        data={data.attendance}
-        xKey="day"
-        name="Present"
-        color={GREEN}
-        id="attendance-trend"
-        yDomain={[0, 100]}
-        unit="%"
-        yWidth={42}
-      />
+      {data.attendance.length === 0 ? (
+        <Panel title="Attendance trend" action="DEMO DATA · This week">
+          <EmptyChartState
+            title="No attendance trend data"
+            description="Attendance trend figures are not available yet for the selected period."
+          />
+        </Panel>
+      ) : (
+        <AreaPanel
+          title="Attendance trend"
+          action="DEMO DATA · This week"
+          data={data.attendance}
+          xKey="day"
+          name="Present"
+          color={GREEN}
+          id="attendance-trend"
+          yDomain={[0, 100]}
+          unit="%"
+          yWidth={42}
+        />
+      )}
 
-      <Panel title="Fee collection" action="Monthly · ₹">
-        <Chart>
-          <BarChart data={data.fees}>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke={GRID}
-            />
-            <XAxis dataKey="month" {...axis} />
-            <YAxis width={42} {...axis} />
-            <Tooltip {...tooltipProps} />
-            <Bar
-              dataKey="amount"
-              name="Fee collection (₹ lakh)"
-              fill={BLUE}
-              radius={[6, 6, 0, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </Chart>
+      <Panel title="Fee collection" action="DEMO DATA · Monthly ₹">
+        {data.fees.length === 0 ? (
+          <EmptyChartState
+            title="No fee collection data"
+            description="Monthly fee collection figures are not available yet."
+          />
+        ) : (
+          <Chart>
+            <BarChart data={data.fees}>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke={GRID}
+              />
+              <XAxis dataKey="month" {...axis} />
+              <YAxis width={42} {...axis} />
+              <Tooltip {...tooltipProps} />
+              <Bar
+                dataKey="amount"
+                name="Fee collection (₹ lakh)"
+                fill={BLUE}
+                radius={[6, 6, 0, 0]}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </Chart>
+        )}
       </Panel>
     </div>
   );
@@ -163,35 +199,86 @@ export function BranchComparison({
 }: {
   data: DashboardCharts["branchComparison"];
 }) {
+  const hasRealMetrics = data.some(
+    (item) =>
+      item.students !== null ||
+      item.attendance !== null ||
+      item.feeCollection !== null,
+  );
+
   return (
-    <Panel title="Branch comparison" action="By branch">
-      <Chart>
-        <BarChart data={data}>
-          <CartesianGrid
-            strokeDasharray="3 3"
-            vertical={false}
-            stroke={GRID}
-          />
-          <XAxis dataKey="branchName" {...axis} />
-          <YAxis width={42} {...axis} />
-          <Tooltip {...tooltipProps} />
-          <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-          <Bar
-            dataKey="students"
-            name="Students"
-            fill={BLUE}
-            radius={[4, 4, 0, 0]}
-            isAnimationActive={false}
-          />
-          <Bar
-            dataKey="attendance"
-            name="Attendance %"
-            fill={GREEN}
-            radius={[4, 4, 0, 0]}
-            isAnimationActive={false}
-          />
-        </BarChart>
-      </Chart>
+    <Panel title="Branch comparison" action="Backend metrics pending">
+      {data.length === 0 ? (
+        <EmptyChartState
+          title="No branches found"
+          description="Create branches in Branch Management to compare performance across your organization."
+        />
+      ) : !hasRealMetrics ? (
+        <div
+          role="status"
+          className="flex min-h-56 flex-col justify-between gap-3 rounded-lg border border-dashed bg-muted/20 p-4"
+        >
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">
+              Per-branch comparison metrics unavailable
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Real organization branches are listed below without fabricated student, attendance, or fee numbers. Metrics will populate after backend API integration.
+            </p>
+          </div>
+          <ul className="divide-y divide-border rounded-lg border bg-card">
+            {data.map((branch) => (
+              <li
+                key={branch.branchId}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <span className="font-medium text-foreground">
+                    {branch.branchName}
+                  </span>
+                  {branch.branchCode ? (
+                    <span className="ml-2 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                      {branch.branchCode}
+                    </span>
+                  ) : null}
+                </div>
+                <span className="text-muted-foreground">
+                  {branch.isActive === false ? "Inactive · " : ""}
+                  Metrics unavailable
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <Chart>
+          <BarChart data={data}>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke={GRID}
+            />
+            <XAxis dataKey="branchName" {...axis} />
+            <YAxis width={42} {...axis} />
+            <Tooltip {...tooltipProps} />
+            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+            <Bar
+              dataKey="students"
+              name="Students"
+              fill={BLUE}
+              radius={[4, 4, 0, 0]}
+              isAnimationActive={false}
+            />
+            <Bar
+              dataKey="attendance"
+              name="Attendance %"
+              fill={GREEN}
+              radius={[4, 4, 0, 0]}
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </Chart>
+      )}
     </Panel>
   );
 }
@@ -250,47 +337,54 @@ export function FinanceCashflow({
   data: DashboardCharts["financeCashflow"];
 }) {
   return (
-    <Panel title="Fee vs. expense cashflow" action="Monthly · ₹">
-      <Chart>
-        <BarChart data={data}>
-          <CartesianGrid
-            strokeDasharray="3 3"
-            vertical={false}
-            stroke={GRID}
-          />
-          <XAxis dataKey="month" {...axis} />
-          <YAxis
-            width={55}
-            tickFormatter={(value: number) =>
-              value >= 100000
-                ? `₹${(value / 100000).toFixed(1)}L`
-                : `₹${value}`
-            }
-            {...axis}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value) =>
-              `₹${Number(value).toLocaleString("en-IN")}`
-            }
-          />
-          <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-          <Bar
-            dataKey="income"
-            name="Fee collection"
-            fill={GREEN}
-            radius={[4, 4, 0, 0]}
-            isAnimationActive={false}
-          />
-          <Bar
-            dataKey="expenses"
-            name="Expenses"
-            fill={ORANGE}
-            radius={[4, 4, 0, 0]}
-            isAnimationActive={false}
-          />
-        </BarChart>
-      </Chart>
+    <Panel title="Fee vs. expense cashflow" action="DEMO DATA · Monthly ₹">
+      {data.length === 0 ? (
+        <EmptyChartState
+          title="No cashflow data"
+          description="Monthly fee collection vs. expense figures are not available yet."
+        />
+      ) : (
+        <Chart>
+          <BarChart data={data}>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke={GRID}
+            />
+            <XAxis dataKey="month" {...axis} />
+            <YAxis
+              width={55}
+              tickFormatter={(value: number) =>
+                value >= 100000
+                  ? `₹${(value / 100000).toFixed(1)}L`
+                  : `₹${value}`
+              }
+              {...axis}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value) =>
+                `₹${Number(value).toLocaleString("en-IN")}`
+              }
+            />
+            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+            <Bar
+              dataKey="income"
+              name="Fee collection"
+              fill={GREEN}
+              radius={[4, 4, 0, 0]}
+              isAnimationActive={false}
+            />
+            <Bar
+              dataKey="expenses"
+              name="Expenses"
+              fill={ORANGE}
+              radius={[4, 4, 0, 0]}
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </Chart>
+      )}
     </Panel>
   );
 }
@@ -301,7 +395,7 @@ export function ClassDistribution({
   data: DashboardCharts["classes"];
 }) {
   return (
-    <Panel title="Class distribution" action="By level">
+    <Panel title="Class distribution" action="DEMO DATA · By level">
       <div className="flex items-center gap-4">
         <div className="size-36 shrink-0">
           <ResponsiveContainer width="100%" height="100%">
@@ -346,34 +440,41 @@ export function ExamPerformance({
   data: DashboardCharts["exams"];
 }) {
   return (
-    <Panel title="Exam performance" action="Current term">
-      <Chart>
-        <BarChart data={data}>
-          <CartesianGrid
-            strokeDasharray="3 3"
-            vertical={false}
-            stroke={GRID}
-          />
-          <XAxis dataKey="name" {...axis} />
-          <YAxis domain={[0, 100]} width={42} {...axis} />
-          <Tooltip {...tooltipProps} />
-          <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
-          <Bar
-            dataKey="appeared"
-            name="Appeared"
-            fill={BLUE}
-            radius={[3, 3, 0, 0]}
-            isAnimationActive={false}
-          />
-          <Bar
-            dataKey="pass"
-            name="Pass %"
-            fill={GREEN}
-            radius={[3, 3, 0, 0]}
-            isAnimationActive={false}
-          />
-        </BarChart>
-      </Chart>
+    <Panel title="Exam performance" action="DEMO DATA · Current term">
+      {data.length === 0 ? (
+        <EmptyChartState
+          title="No exam performance data"
+          description="Class-wise examination results are not available yet for the selected term."
+        />
+      ) : (
+        <Chart>
+          <BarChart data={data}>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke={GRID}
+            />
+            <XAxis dataKey="name" {...axis} />
+            <YAxis domain={[0, 100]} width={42} {...axis} />
+            <Tooltip {...tooltipProps} />
+            <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
+            <Bar
+              dataKey="appeared"
+              name="Appeared"
+              fill={BLUE}
+              radius={[3, 3, 0, 0]}
+              isAnimationActive={false}
+            />
+            <Bar
+              dataKey="pass"
+              name="Pass %"
+              fill={GREEN}
+              radius={[3, 3, 0, 0]}
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </Chart>
+      )}
     </Panel>
   );
 }

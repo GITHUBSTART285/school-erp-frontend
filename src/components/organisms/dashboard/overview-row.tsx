@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { formatRupees } from "@/lib/format";
 import { Amount } from "@/components/molecules/dashboard/amount";
 import {
@@ -52,7 +52,12 @@ export function OverviewRow({
   return (
     <div className="grid gap-3 xl:grid-cols-3">
       <article className={card}>
-        <h2 className="text-sm font-semibold">Fee Collection Overview</h2>
+        <h2 className="text-sm font-semibold">
+          Fee Collection Overview{" "}
+          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            (Demo)
+          </span>
+        </h2>
         <p className="mt-3 text-3xl font-bold text-emerald-700 dark:text-emerald-400">
           {formatRupees(fees.collected)}
         </p>
@@ -77,7 +82,10 @@ export function OverviewRow({
 
       <article className={card}>
         <h2 className="text-sm font-semibold">
-          Income &amp; Expense{latest ? ` Â· ${latest.month}` : ""}
+          Income &amp; Expense{latest ? ` · ${latest.month}` : ""}{" "}
+          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            (Demo)
+          </span>
         </h2>
         {latest ? (
           <div className="mt-3 space-y-3">

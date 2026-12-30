@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { AlertTriangle } from "lucide-react";
+
 import { Card, CardContent, CardHeader } from "@/components/atoms/card";
 import { Separator } from "@/components/atoms/separator";
 import { Skeleton } from "@/components/atoms/skeleton";
@@ -11,9 +13,13 @@ import { StudentProfile } from "@/components/organisms/students/student-profile"
 import { PERMISSIONS } from "@/constants/rbac";
 import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
-import { canAccessRoute, hasPermission, hasRole } from "@/lib/rbac";
+import { canAccessRoute, hasPermission } from "@/lib/rbac";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
-import { getStudentById } from "@/services/students/students.queries";
+import {
+  getAllowedTransferTargets,
+  getStudentById,
+  resolveStudentScope,
+} from "@/services/students/students.queries";
 import type { StudentBranch } from "@/types/students/student.types";
 
 export const metadata: Metadata = {
@@ -51,38 +57,94 @@ async function StudentProfileContent({ params }: { params: Params }) {
     );
   }
 
-  const student = await getStudentById(id);
-
-  if (!student) {
-    notFound();
-  }
-
-  if (
-    hasStaffAccess &&
-    !hasRole(user, "SUPER_GROUP_ADMIN") &&
-    !hasRole(user, "CITY_REGIONAL_HEAD") &&
-    user.branchId &&
-    DEMO_BRANCHES.includes(user.branchId as StudentBranch)
-  ) {
-    const studentBranch =
-      student.branch && DEMO_BRANCHES.includes(student.branch)
-        ? student.branch
-        : DEMO_BRANCHES[0];
-    if (studentBranch !== user.branchId) {
+  const scopeRes = resolveStudentScope(user, {
+    allowAllBranchesForLinkedAccess: !hasStaffAccess,
+  });
+  if (!scopeRes.ok) {
+    if (scopeRes.code === "UNAVAILABLE") {
       return (
-        <div className="space-y-component py-4">
-          <UnauthorizedState
-            title="Branch access restricted"
-            description="You can only view student profiles belonging to your assigned branch."
-            backHref="/students"
-            backLabel="Back to Students"
-          />
-        </div>
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Student service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {scopeRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
       );
     }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Student record restricted"
+          description={scopeRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
   }
 
-  return <StudentProfile student={student} />;
+  const studentRes = await getStudentById(id, scopeRes.data);
+
+  if (!studentRes.ok) {
+    if (studentRes.code === "NOT_FOUND") {
+      notFound();
+    }
+    if (studentRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Student service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {studentRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Branch access restricted"
+          description={studentRes.message}
+          backHref="/students"
+          backLabel="Back to Students"
+        />
+      </div>
+    );
+  }
+
+  const studentBranch =
+    studentRes.data.branch && DEMO_BRANCHES.includes(studentRes.data.branch)
+      ? (studentRes.data.branch as StudentBranch)
+      : DEMO_BRANCHES[0];
+  const transferTargetBranches = getAllowedTransferTargets(user, studentBranch);
+
+  return (
+    <StudentProfile
+      student={studentRes.data}
+      transferTargetBranches={transferTargetBranches}
+    />
+  );
 }
 
 function ProfileSkeleton() {
