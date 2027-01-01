@@ -36,6 +36,8 @@ import { Input } from "@/components/atoms/input";
 import { Label } from "@/components/atoms/label";
 import { Separator } from "@/components/atoms/separator";
 import { Textarea } from "@/components/atoms/textarea";
+import { formatDateTime } from "@/lib/format";
+import { nativeSelectClassName } from "@/lib/native-select";
 import { cn } from "@/lib/utils";
 import {
   addFollowUpAction,
@@ -62,23 +64,10 @@ import {
   EntranceStatusBadge,
 } from "@/components/molecules/admissions/admission-status-badge";
 
-const selectCls =
-  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40";
-
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
-
+const selectCls = nativeSelectClassName({
+  variant: "field",
+  invalid: "full",
+});
 
 export function AdmissionDetail({ enquiry }: { enquiry: AdmissionEnquiry }) {
   const [editOpen, setEditOpen] = useState(false);
@@ -361,7 +350,7 @@ export function AdmissionDetail({ enquiry }: { enquiry: AdmissionEnquiry }) {
             />
             <DetailItem
               label="Created"
-              value={formatTimestamp(enquiry.createdAt)}
+              value={formatDateTime(enquiry.createdAt)}
             />
           </dl>
         </CardContent>
@@ -541,7 +530,7 @@ export function AdmissionDetail({ enquiry }: { enquiry: AdmissionEnquiry }) {
                       ) : null}
                     </div>
                     <span className="text-xs tabular-nums text-muted-foreground">
-                      {formatTimestamp(entry.createdAt)}
+                      {formatDateTime(entry.createdAt)}
                     </span>
                   </div>
                   <p className="break-words text-sm text-foreground">

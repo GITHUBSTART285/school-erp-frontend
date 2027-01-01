@@ -4,35 +4,20 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth-session";
 import { hasRole } from "@/lib/rbac";
+import { zodIssuesToFieldErrors } from "@/lib/validation";
 import { updateOrganizationProfileSchema } from "@/schemas/organization/organization.schema";
 import { updateMyOrganization } from "@/services/organization/organization.service";
+import type { ActionResult } from "@/types/action-result";
 import type {
   Organization,
   OrganizationErrorCode,
 } from "@/types/organization/organization.types";
 import type { AuthUser } from "@/types/rbac/rbac.types";
 
-export type OrganizationProfileActionResult<T = Organization> =
-  | { ok: true; data: T; message?: string }
-  | {
-      ok: false;
-      code?: OrganizationErrorCode;
-      message: string;
-      fieldErrors?: Record<string, string>;
-    };
-
-function toFieldErrors(
-  issues: readonly { path: readonly PropertyKey[]; message: string }[],
-): Record<string, string> {
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of issues) {
-    const key = issue.path.map(String).join(".");
-    if (key && !(key in fieldErrors)) {
-      fieldErrors[key] = issue.message;
-    }
-  }
-  return fieldErrors;
-}
+export type OrganizationProfileActionResult<T = Organization> = ActionResult<
+  T,
+  OrganizationErrorCode
+>;
 
 async function requireOrgOwner(): Promise<
   | { ok: true; user: AuthUser }
@@ -76,7 +61,7 @@ export async function updateOrganizationProfileAction(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted organization fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 

@@ -1,4 +1,5 @@
 import { canRegisterInBranch, canRegisterUsers } from "@/lib/rbac";
+import { resolveStudentBranch } from "@/lib/student-access";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import type { UpdateUserInput } from "@/schemas/users/manage-user.schema";
 import {
@@ -20,7 +21,7 @@ import {
   type StudentScope,
 } from "@/services/students/students.service";
 import type { AuthUser, BranchRef, RoleId } from "@/types/rbac/rbac.types";
-import type { Student, StudentBranch } from "@/types/students/student.types";
+import type { Student } from "@/types/students/student.types";
 import type {
   AssignableRegionOption,
   LinkableStudentOption,
@@ -44,10 +45,6 @@ export type ValidatedStudentLinks = {
   studentId: string | null;
   linkedStudentIds: string[];
 };
-
-function resolveStudentBranch(branch?: StudentBranch): StudentBranch {
-  return branch && DEMO_BRANCHES.includes(branch) ? branch : DEMO_BRANCHES[0];
-}
 
 function studentBelongsToOrg(student: Student, organizationId: string): boolean {
   const studentOrgId =

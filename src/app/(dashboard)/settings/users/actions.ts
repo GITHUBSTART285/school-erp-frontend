@@ -8,6 +8,7 @@ import {
   canRegisterInBranch,
   canRegisterUsers,
 } from "@/lib/rbac";
+import { zodIssuesToFieldErrors } from "@/lib/validation";
 import {
   resetUserPasswordSchema,
   updateUserSchema,
@@ -24,7 +25,7 @@ import { getAvailableBranches } from "@/services/users/user-registration.service
 import type { ActionResult } from "@/types/action-result";
 import type { UserManagementErrorCode } from "@/types/users/user-management.types";
 
-type UserActionResult = ActionResult & { code?: UserManagementErrorCode };
+type UserActionResult = ActionResult<undefined, UserManagementErrorCode>;
 
 async function requireSuperAdmin() {
   const user = await getCurrentUser();
@@ -71,16 +72,11 @@ export async function updateUserAction(
 
   const parsed = updateUserSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -195,16 +191,11 @@ export async function resetUserPasswordAction(
 
   const parsed = resetUserPasswordSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted password fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 

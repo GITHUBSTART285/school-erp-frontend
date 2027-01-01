@@ -19,8 +19,9 @@ import {
 } from "lucide-react";
 
 import { updateOrganizationProfileAction } from "@/app/(dashboard)/settings/organization/actions";
-import { Badge } from "@/components/atoms/badge";
+import { ActiveStatusBadge } from "@/components/molecules/active-status-badge";
 import { Button } from "@/components/atoms/button";
+import { formatDateTime } from "@/lib/format";
 import { Card } from "@/components/atoms/card";
 import { Input } from "@/components/atoms/input";
 import { Separator } from "@/components/atoms/separator";
@@ -61,19 +62,6 @@ type OrgProfileFormValues = {
     email?: string;
   };
 };
-
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
 
 function formatAddress(address: Organization["address"]): string | null {
   if (!address) return null;
@@ -120,22 +108,6 @@ function normalizeFormPayload(values: OrgProfileFormValues) {
     address,
     contact,
   };
-}
-
-function StatusBadge({ isActive }: { isActive: boolean }) {
-  return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "whitespace-nowrap rounded-md border-transparent px-2 py-0.5 text-[11px] font-medium",
-        isActive
-          ? "bg-success/10 text-success"
-          : "bg-destructive/10 text-destructive",
-      )}
-    >
-      {isActive ? "Active" : "Inactive"}
-    </Badge>
-  );
 }
 
 function EditOrganizationDialog({
@@ -547,7 +519,7 @@ export function OrganizationProfileManager({
             <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
               {organization.code}
             </span>
-            <StatusBadge isActive={organization.isActive} />
+            <ActiveStatusBadge isActive={organization.isActive} />
           </div>
 
           <Button
@@ -597,7 +569,7 @@ export function OrganizationProfileManager({
               Status
             </dt>
             <dd>
-              <StatusBadge isActive={organization.isActive} />
+              <ActiveStatusBadge isActive={organization.isActive} />
             </dd>
           </div>
 
@@ -660,14 +632,14 @@ export function OrganizationProfileManager({
             <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
             <dt>Created:</dt>
             <dd className="font-medium tabular-nums text-foreground">
-              {formatTimestamp(organization.createdAt)}
+              {formatDateTime(organization.createdAt)}
             </dd>
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
             <dt>Last Updated:</dt>
             <dd className="font-medium tabular-nums text-foreground">
-              {formatTimestamp(organization.updatedAt)}
+              {formatDateTime(organization.updatedAt)}
             </dd>
           </div>
         </dl>

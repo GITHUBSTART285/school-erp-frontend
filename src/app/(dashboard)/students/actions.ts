@@ -5,6 +5,12 @@ import { PERMISSIONS } from "@/constants/rbac";
 import { getCurrentUser } from "@/lib/auth-session";
 import { hasAnyPermission, hasPermission, hasRole } from "@/lib/rbac";
 import {
+  STUDENTS_MANAGE_PERMISSIONS,
+  canManageStudentBranch,
+  resolveStudentBranch,
+} from "@/lib/student-access";
+import { zodIssuesToFieldErrors } from "@/lib/validation";
+import {
   DEMO_BRANCHES,
   promoteStudentsSchema,
   studentDocumentMetaSchema,
@@ -38,14 +44,10 @@ import type { ActionResult } from "@/types/action-result";
 import type { AuthUser, PermissionId } from "@/types/rbac/rbac.types";
 import type { Student, StudentBranch } from "@/types/students/student.types";
 
-export type StudentActionResult = ActionResult & {
-  code?: StudentServiceErrorCode;
-};
-
-const STUDENTS_MANAGE_PERMISSIONS = [
-  PERMISSIONS.STUDENTS_FULL_ACCESS,
-  PERMISSIONS.STUDENTS_MANAGE,
-] as const;
+export type StudentActionResult = ActionResult<
+  undefined,
+  StudentServiceErrorCode
+>;
 
 const STUDENTS_TRANSFER_PERMISSIONS = [
   PERMISSIONS.STUDENTS_FULL_ACCESS,
@@ -63,26 +65,6 @@ const STUDENTS_STAFF_READ_PERMISSIONS = [
 
 const UNAVAILABLE_MESSAGE =
   "Student service is not connected yet. Demo storage is disabled in production.";
-
-function resolveStudentBranch(student: Pick<Student, "branch">): StudentBranch {
-  return student.branch && DEMO_BRANCHES.includes(student.branch)
-    ? student.branch
-    : DEMO_BRANCHES[0];
-}
-
-function canManageStudentBranch(user: AuthUser, branch: StudentBranch): boolean {
-  if (hasRole(user, "SUPER_GROUP_ADMIN")) {
-    return (user.authorizedBranchIds ?? []).includes(branch);
-  }
-  if (hasPermission(user, PERMISSIONS.STUDENTS_MANAGE)) {
-    return Boolean(
-      user.branchId &&
-        DEMO_BRANCHES.includes(user.branchId as StudentBranch) &&
-        user.branchId === branch,
-    );
-  }
-  return false;
-}
 
 function canApproveStudentTransfer(
   user: AuthUser,
@@ -141,16 +123,11 @@ export async function saveStudentAction(
 
   const parsed = studentSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -168,7 +145,7 @@ export async function saveStudentAction(
           message: "Withdrawn students cannot be edited.",
         };
       }
-      const currentBranch = resolveStudentBranch(existing);
+      const currentBranch = resolveStudentBranch(existing.branch);
       if (!canManageStudentBranch(auth.user, currentBranch)) {
         return {
           ok: false,
@@ -219,16 +196,11 @@ export async function addStudentDocumentAction(
 
   const parsed = studentDocumentMetaSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted document fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -238,7 +210,7 @@ export async function addStudentDocumentAction(
       return { ok: false, code: existingRes.code, message: existingRes.message };
     }
     const existing = existingRes.data;
-    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing))) {
+    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing.branch))) {
       return {
         ok: false,
         code: "FORBIDDEN",
@@ -277,7 +249,7 @@ export async function removeStudentDocumentAction(
       return { ok: false, code: existingRes.code, message: existingRes.message };
     }
     const existing = existingRes.data;
-    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing))) {
+    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing.branch))) {
       return {
         ok: false,
         code: "FORBIDDEN",
@@ -320,7 +292,7 @@ export async function deleteStudentAction(
       return { ok: false, code: existingRes.code, message: existingRes.message };
     }
     const existing = existingRes.data;
-    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing))) {
+    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existing.branch))) {
       return {
         ok: false,
         code: "FORBIDDEN",
@@ -437,16 +409,11 @@ export async function withdrawStudentAction(
 
   const parsed = withdrawStudentSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted withdrawal fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -455,7 +422,7 @@ export async function withdrawStudentAction(
     if (!existingRes.ok) {
       return { ok: false, code: existingRes.code, message: existingRes.message };
     }
-    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existingRes.data))) {
+    if (!canManageStudentBranch(auth.user, resolveStudentBranch(existingRes.data.branch))) {
       return {
         ok: false,
         code: "FORBIDDEN",
@@ -492,16 +459,11 @@ export async function transferStudentBranchAction(
 
   const parsed = transferBranchSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted transfer fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -511,7 +473,7 @@ export async function transferStudentBranchAction(
     if (!existingRes.ok) {
       return { ok: false, code: existingRes.code, message: existingRes.message };
     }
-    const sourceBranch = resolveStudentBranch(existingRes.data);
+    const sourceBranch = resolveStudentBranch(existingRes.data.branch);
     if (
       !canApproveStudentTransfer(auth.user, sourceBranch, parsed.data.targetBranch)
     ) {

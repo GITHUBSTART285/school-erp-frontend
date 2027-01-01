@@ -1,8 +1,10 @@
 
-import { cacheLife, cacheTag } from "next/cache";
-
 import { hasRole } from "@/lib/rbac";
-import { getAdmissionDashboardMetrics } from "@/services/admissions/admissions.service";
+import { resolveAdmissionScope } from "@/services/admissions/admissions.queries";
+import {
+  getAdmissionDashboardMetrics,
+  type AdmissionScope,
+} from "@/services/admissions/admissions.service";
 import { isDevAuthEnabled } from "@/services/dev/dev-auth.store";
 import {
   getMyOrganization,
@@ -318,46 +320,46 @@ const EVENTS: EventItem[] = [
 // Dashboard service functions
 // --------------------------------------------------
 //
-// REQUIRED TENANT-SCOPED CACHING STRATEGY (before Spring Boot integration):
-// - These helpers currently use global `"use cache"` ONLY for single-org
-//   development demo data and are unreachable in production (getDashboardSnapshot
-//   fails closed with UNAVAILABLE outside NODE_ENV === "development").
-// - Do NOT reuse unscoped `"use cache"` once real multi-tenant backend data is
-//   connected. Either:
-//     1) Fetch dynamically per request (no `"use cache"`) after verifying session
-//        and authorization, OR
-//     2) Use `"use cache: private"` / explicit cache keys containing
-//        `(organizationId, branchId ?? "all", academicYearId)` with matching
-//        tenant-scoped tags like `org:${organizationId}:dashboard` and short TTLs.
-// - Never allow cached responses to be shared across organizations or roles.
+// CACHING & TENANT ISOLATION POLICY:
+// - Global unscoped `"use cache"` has been intentionally removed from all
+//   dashboard helpers so authorization- and tenant-sensitive data cannot be
+//   shared across organizations, branches, or roles once connected to a real
+//   multi-tenant backend.
+// - All helpers execute dynamically per request until tenant-scoped caching
+//   keys (e.g. `(organizationId, branchId ?? "all", academicYearId)`) and
+//   backend enforcement are integrated.
+// - Admissions metrics are read ONLY when a verified `AdmissionScope` is
+//   supplied; without scope, no global admissions records are queried.
 
-export async function getDashboardSummary(): Promise<
-  ApiResponse<DashboardSummary>
-> {
-  "use cache";
-  cacheTag("admissions");
-  cacheLife("hours");
-
-  const { openEnquiries } = await getAdmissionDashboardMetrics();
+export async function getDashboardSummary(
+  admissionScope?: AdmissionScope,
+): Promise<ApiResponse<DashboardSummary>> {
+  let openEnquiriesValue = "—";
+  if (admissionScope) {
+    const metricsRes = await getAdmissionDashboardMetrics(admissionScope);
+    if (metricsRes.ok) {
+      openEnquiriesValue = metricsRes.data.openEnquiries.toLocaleString("en-IN");
+    }
+  }
 
   return ok({
     ...SUMMARY,
     kpis: SUMMARY.kpis.map((kpi) =>
-      kpi.key === "enquiries"
-        ? { ...kpi, value: openEnquiries.toLocaleString("en-IN") }
-        : kpi,
+      kpi.key === "enquiries" ? { ...kpi, value: openEnquiriesValue } : kpi,
     ),
   });
 }
 
-export async function getDashboardCharts(): Promise<
-  ApiResponse<DashboardCharts>
-> {
-  "use cache";
-  cacheTag("admissions");
-  cacheLife("hours");
-
-  const { funnel } = await getAdmissionDashboardMetrics();
+export async function getDashboardCharts(
+  admissionScope?: AdmissionScope,
+): Promise<ApiResponse<DashboardCharts>> {
+  let funnel: DashboardCharts["admissionsFunnel"] = [];
+  if (admissionScope) {
+    const metricsRes = await getAdmissionDashboardMetrics(admissionScope);
+    if (metricsRes.ok) {
+      funnel = metricsRes.data.funnel;
+    }
+  }
 
   return ok({
     ...CHARTS,
@@ -368,27 +370,18 @@ export async function getDashboardCharts(): Promise<
 export async function getRecentActivities(): Promise<
   ApiResponse<Activity[]>
 > {
-  "use cache";
-  cacheLife("hours");
-
   return ok(ACTIVITIES);
 }
 
 export async function getAttentionItems(): Promise<
   ApiResponse<AttentionItem[]>
 > {
-  "use cache";
-  cacheLife("hours");
-
   return ok(ATTENTION);
 }
 
 export async function getUpcomingEvents(): Promise<
   ApiResponse<EventItem[]>
 > {
-  "use cache";
-  cacheLife("hours");
-
   return ok(EVENTS);
 }
 
@@ -567,10 +560,15 @@ export async function getDashboardSnapshot(
     };
   }
 
+  const admissionScopeRes = resolveAdmissionScope(actor);
+  const admissionScope = admissionScopeRes.ok
+    ? admissionScopeRes.data
+    : undefined;
+
   const [summaryRes, chartsRes, activitiesRes, attentionRes, eventsRes] =
     await Promise.all([
-      getDashboardSummary(),
-      getDashboardCharts(),
+      getDashboardSummary(admissionScope),
+      getDashboardCharts(admissionScope),
       getRecentActivities(),
       getAttentionItems(),
       getUpcomingEvents(),

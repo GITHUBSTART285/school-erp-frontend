@@ -2,6 +2,7 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypt
 
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import type { AuthUser, BranchRef, RoleId } from "@/types/rbac/rbac.types";
+import type { DevSessionSummary } from "@/types/users/user-management.types";
 
 /**
  * Deterministic development-only organization ID.
@@ -460,20 +461,6 @@ export function deleteDevSession(token: string | undefined): void {
   if (!isDevAuthEnabled() || !token) return;
   delete sessions[token];
 }
-
-export type DevSessionSummary = {
-  /** Opaque non-secret reference derived from SHA-256 of the session token. */
-  sessionId: string;
-  userId: string;
-  fullName: string;
-  loginId: string;
-  email: string;
-  roles: RoleId[];
-  branchId: string | null;
-  createdAt: string;
-  expiresAt: string;
-  isCurrent: boolean;
-};
 
 function toOpaqueSessionId(token: string): string {
   return createHash("sha256").update(token).digest("hex").slice(0, 16);

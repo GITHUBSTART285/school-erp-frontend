@@ -17,7 +17,7 @@ import {
   getStudentRegisters,
   resolveStudentScope,
 } from "@/services/students/students.queries";
-import type { StudentRegisterRow } from "@/services/students/students.service";
+import type { StudentRegisterRow } from "@/types/students/student-service.types";
 import type { StudentBranch } from "@/types/students/student.types";
 
 export const metadata: Metadata = {

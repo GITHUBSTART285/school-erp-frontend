@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { AuthUser } from "@/types/rbac/rbac.types";
 
 type RbacContextValue = {
@@ -16,8 +16,10 @@ export function RbacProvider({
   user: AuthUser | null;
   children: ReactNode;
 }) {
+  const value = useMemo<RbacContextValue>(() => ({ user }), [user]);
+
   return (
-    <RbacContext.Provider value={{ user }}>{children}</RbacContext.Provider>
+    <RbacContext.Provider value={value}>{children}</RbacContext.Provider>
   );
 }
 

@@ -21,12 +21,15 @@ import {
   promoteStudentsAction,
 } from "@/app/(dashboard)/students/actions";
 import { CLASS_NAMES, DEMO_BRANCHES, SECTIONS } from "@/schemas/students/student.schema";
+import { nativeSelectClassName } from "@/lib/native-select";
 import type { Student, StudentBranch } from "@/types/students/student.types";
 
 type Section = (typeof SECTIONS)[number];
 
-const selectCls =
-  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
+const selectCls = nativeSelectClassName({
+  variant: "field",
+  disabledStyle: "default",
+});
 
 function getNextClassName(sourceClassName: string): string | null {
   const index = CLASS_NAMES.indexOf(sourceClassName);

@@ -74,3 +74,21 @@ export type PaginatedUsersResult = {
   page: number;
   pageSize: number;
 };
+
+/**
+ * Shared session summary contract exposed to Session Management UI.
+ * Uses an opaque SHA-256-derived `sessionId` and never exposes raw tokens.
+ */
+export type DevSessionSummary = {
+  /** Opaque non-secret reference derived from SHA-256 of the session token. */
+  sessionId: string;
+  userId: string;
+  fullName: string;
+  loginId: string;
+  email: string;
+  roles: RoleId[];
+  branchId: string | null;
+  createdAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+};

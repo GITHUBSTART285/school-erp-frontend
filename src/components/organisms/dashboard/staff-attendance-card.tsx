@@ -21,10 +21,10 @@ const DEMO_DATA: DepartmentAttendance[] = [
 ];
 
 const SERIES = [
-  { key: "absent", label: "Absent", color: "#ef4444", tone: "border-red-100 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300" },
-  { key: "late", label: "Late", color: "#f59e0b", tone: "border-amber-100 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300" },
-  { key: "present", label: "Present", color: "#0ea5e9", tone: "border-emerald-100 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300" },
-  { key: "unmarked", label: "Unmarked", color: "#cbd5e1", tone: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-500/30 dark:bg-slate-500/15 dark:text-slate-300" },
+  { key: "absent", label: "Absent", color: "var(--destructive)", tone: "border-red-100 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300" },
+  { key: "late", label: "Late", color: "var(--warning)", tone: "border-amber-100 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300" },
+  { key: "present", label: "Present", color: "var(--success)", tone: "border-emerald-100 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  { key: "unmarked", label: "Unmarked", color: "var(--muted-foreground)", tone: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-500/30 dark:bg-slate-500/15 dark:text-slate-300" },
 ] as const;
 
 const STAT_ORDER = ["present", "absent", "late", "unmarked"] as const;
@@ -62,7 +62,11 @@ export function StaffAttendanceCard({ data = DEMO_DATA }: { data?: DepartmentAtt
         })}
       </div>
 
-      <div className="mt-3 h-40">
+      <div
+        className="mt-3 h-40"
+        role="img"
+        aria-label="Department-wise staff attendance chart"
+      >
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -101,6 +105,16 @@ export function StaffAttendanceCard({ data = DEMO_DATA }: { data?: DepartmentAtt
           </BarChart>
         </ResponsiveContainer>
       </div>
+      {data.length > 0 ? (
+        <ul className="sr-only">
+          {data.map((row) => (
+            <li key={row.department}>
+              {row.department}: {row.present} present, {row.absent} absent,{" "}
+              {row.late} late, {row.unmarked} unmarked
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <ul className="mt-2 flex flex-wrap justify-center gap-3 text-xs text-muted-foreground">
         {SERIES.map((series) => (

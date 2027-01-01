@@ -23,19 +23,14 @@ import {
   addStudentDocumentAction,
   removeStudentDocumentAction,
 } from "@/app/(dashboard)/students/actions";
-import { PERMISSIONS } from "@/constants/rbac";
 import { useCurrentUser } from "@/hooks/use-permission";
 import { hasAnyPermission } from "@/lib/rbac";
+import { STUDENTS_MANAGE_PERMISSIONS } from "@/lib/student-access";
 import {
   studentDocumentFormSchema,
   type StudentDocumentFormValues,
 } from "@/schemas/students/student.schema";
 import type { StudentDocument } from "@/types/students/student.types";
-
-const STUDENTS_MANAGE_PERMISSIONS = [
-  PERMISSIONS.STUDENTS_FULL_ACCESS,
-  PERMISSIONS.STUDENTS_MANAGE,
-] as const;
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

@@ -1,4 +1,5 @@
 import { hasRole } from "@/lib/rbac";
+import { zodIssuesToFieldErrors } from "@/lib/validation";
 import {
   academicYearSchema,
   branchPolicyOverrideSchema,
@@ -31,19 +32,6 @@ import type {
  * Central Policies, and Branch Policy Overrides.
  * Production mode strictly fails closed (`UNAVAILABLE`).
  */
-
-function toFieldErrors(
-  issues: readonly { path: readonly PropertyKey[]; message: string }[],
-): Record<string, string> {
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of issues) {
-    const key = issue.path.map(String).join(".");
-    if (key && !(key in fieldErrors)) {
-      fieldErrors[key] = issue.message;
-    }
-  }
-  return fieldErrors;
-}
 
 function authorizeConfigOwner(
   actor: AuthUser | null,
@@ -111,7 +99,7 @@ export async function updateCentralSettings(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted settings fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
   return updateDevCentralSettings(auth.organizationId, parsed.data);
@@ -129,7 +117,7 @@ export async function createAcademicYear(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted academic year fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
   return createDevAcademicYear(auth.organizationId, parsed.data);
@@ -165,7 +153,7 @@ export async function updateCentralPolicy(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted policy fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
   return updateDevCentralPolicy(auth.organizationId, parsed.data);
@@ -183,7 +171,7 @@ export async function upsertBranchPolicyOverride(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted override fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
   return upsertDevBranchPolicyOverride(auth.organizationId, parsed.data);

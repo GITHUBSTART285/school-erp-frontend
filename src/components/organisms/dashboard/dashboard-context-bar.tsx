@@ -6,10 +6,13 @@ import { Building2, CalendarDays, RotateCcw } from "lucide-react";
 
 import { Badge } from "@/components/atoms/badge";
 import { Button } from "@/components/atoms/button";
+import { nativeSelectClassName } from "@/lib/native-select";
 import type { DashboardContext } from "@/types/dashboard/dashboard.types";
 
-const selectCls =
-  "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-44";
+const selectCls = nativeSelectClassName(
+  { variant: "filter", disabledStyle: "muted" },
+  "sm:w-auto sm:min-w-44",
+);
 
 export function DashboardContextBar({
   context,

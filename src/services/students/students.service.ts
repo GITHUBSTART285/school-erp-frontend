@@ -1,3 +1,4 @@
+import { resolveStudentBranch } from "@/lib/student-access";
 import {
   DEV_ORGANIZATION_ID,
   deactivateDevStudentAccount,
@@ -19,26 +20,42 @@ import {
   STUDENT_CATEGORIES,
   studentSchema,
   type PromoteStudentsInput,
-  type StudentCategory,
   type StudentDocumentMeta,
   type TransferBranchInput,
   type WithdrawStudentInput,
 } from "@/schemas/students/student.schema";
+import type {
+  ArchiveStudentResult,
+  GuardianOption,
+  ParentSummary,
+  PromoteStudentsResult,
+  RegisterCategoryKey,
+  RegisterGender,
+  StudentPage,
+  StudentQuery,
+  StudentRegisterRow,
+  StudentScope,
+  StudentServiceErrorCode,
+  StudentServiceResult,
+  TransferStudentBranchResult,
+  WithdrawStudentResult,
+} from "@/types/students/student-service.types";
 
-export type StudentQuery = {
-  q?: string;
-  className?: string;
-  branch?: StudentBranch;
-  page?: number;
-  pageSize?: number;
-};
-
-export type StudentPage = {
-  items: Student[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
+export type {
+  ArchiveStudentResult,
+  GuardianOption,
+  ParentSummary,
+  PromoteStudentsResult,
+  RegisterCategoryKey,
+  RegisterGender,
+  StudentPage,
+  StudentQuery,
+  StudentRegisterRow,
+  StudentScope,
+  StudentServiceErrorCode,
+  StudentServiceResult,
+  TransferStudentBranchResult,
+  WithdrawStudentResult,
 };
 
 // STATIC STORE. Backend aane par in functions mein api-client use hoga,
@@ -55,10 +72,6 @@ type LegacyStudent = Partial<Student> & {
   guardian?: string;
   phone?: string;
 };
-
-function resolveBranch(branch?: StudentBranch): StudentBranch {
-  return branch && DEMO_BRANCHES.includes(branch) ? branch : DEMO_BRANCHES[0];
-}
 
 function rollKey(branch: StudentBranch, className: string, section: string): string {
   return `${branch}::${className}::${section}`;
@@ -77,7 +90,7 @@ function nextRollNumber(
   let highest = rollSeqs[key] ?? 0;
   for (const s of store) {
     if (
-      resolveBranch(s.branch) === branch &&
+      resolveStudentBranch(s.branch) === branch &&
       s.className === className &&
       s.section === section &&
       isValidRollNumber(s.rollNumber)
@@ -101,23 +114,6 @@ function compareAdmissionNo(a: string, b: string): number {
   if (numA !== numB) return numA - numB;
   return a.localeCompare(b);
 }
-
-export type StudentServiceErrorCode =
-  | "UNAUTHENTICATED"
-  | "FORBIDDEN"
-  | "NOT_FOUND"
-  | "VALIDATION"
-  | "CONFLICT"
-  | "UNAVAILABLE";
-
-export type StudentServiceResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; code: StudentServiceErrorCode; message: string };
-
-export type StudentScope = {
-  organizationId: string;
-  allowedBranches: readonly StudentBranch[];
-};
 
 const UNAVAILABLE_MESSAGE =
   "Student service is not connected yet. Demo storage is disabled in production.";
@@ -181,7 +177,7 @@ function isBranchAllowed(
   student: Student,
   allowedBranches: readonly StudentBranch[],
 ): boolean {
-  return allowedBranches.includes(resolveBranch(student.branch));
+  return allowedBranches.includes(resolveStudentBranch(student.branch));
 }
 
 function ensureNormalized() {
@@ -190,7 +186,7 @@ function ensureNormalized() {
 
   for (let i = 0; i < store.length; i += 1) {
     const raw = store[i] as LegacyStudent;
-    const branch = resolveBranch(raw.branch);
+    const branch = resolveStudentBranch(raw.branch);
     const transferHistory = Array.isArray(raw.transferHistory)
       ? raw.transferHistory
       : [];
@@ -235,7 +231,7 @@ function ensureNormalized() {
 
     const current = store[i];
     if (isValidRollNumber(current.rollNumber)) {
-      const key = rollKey(resolveBranch(current.branch), current.className, current.section);
+      const key = rollKey(resolveStudentBranch(current.branch), current.className, current.section);
       rollSeqs[key] = Math.max(rollSeqs[key] ?? 0, current.rollNumber);
     } else {
       missingRollIndexes.push(i);
@@ -251,7 +247,7 @@ function ensureNormalized() {
       store[idx] = {
         ...student,
         rollNumber: nextRollNumber(
-          resolveBranch(student.branch),
+          resolveStudentBranch(student.branch),
           student.className,
           student.section,
         ),
@@ -296,7 +292,7 @@ export async function queryStudents(
     if (s.deletedAt) return false;
     if (!studentBelongsToOrg(s, checked.data.organizationId)) return false;
     if (!isBranchAllowed(s, checked.data.allowedBranches)) return false;
-    if (query.branch && resolveBranch(s.branch) !== query.branch) return false;
+    if (query.branch && resolveStudentBranch(s.branch) !== query.branch) return false;
     if (query.className && query.className !== "all" && s.className !== query.className) return false;
     if (!q) return true;
     const fields = [
@@ -419,7 +415,7 @@ export async function updateStudent(
     return { ok: false, code: "NOT_FOUND", message: "Student not found." };
   }
   const current = store[i];
-  const branch = resolveBranch(current.branch);
+  const branch = resolveStudentBranch(current.branch);
   if (!checked.data.allowedBranches.includes(branch)) {
     return {
       ok: false,
@@ -450,10 +446,6 @@ export async function updateStudent(
   syncSharedGuardians(store[i].guardians, store[i].id, checked.data);
   return { ok: true, data: store[i] };
 }
-
-export type ArchiveStudentResult =
-  | { ok: true; data: { id: string }; deactivatedAccountId?: string | null }
-  | { ok: false; code: StudentServiceErrorCode; message: string };
 
 export async function deleteStudent(
   id: string,
@@ -695,17 +687,13 @@ export async function getActiveStudentsByClassSection(
         !s.withdrawnAt &&
         s.status === "active" &&
         studentBelongsToOrg(s, checked.data.organizationId) &&
-        resolveBranch(s.branch) === branch &&
+        resolveStudentBranch(s.branch) === branch &&
         s.className === className &&
         s.section === section,
     )
     .sort((a, b) => a.rollNumber - b.rollNumber);
   return { ok: true, data: items };
 }
-
-export type PromoteStudentsResult =
-  | { ok: true; count: number }
-  | { ok: false; code: StudentServiceErrorCode; message: string };
 
 export async function promoteStudents(
   input: PromoteStudentsInput,
@@ -764,7 +752,7 @@ export async function promoteStudents(
       };
     }
     if (
-      resolveBranch(found.branch) !== input.branch ||
+      resolveStudentBranch(found.branch) !== input.branch ||
       found.className !== input.sourceClassName ||
       found.section !== input.sourceSection
     ) {
@@ -803,10 +791,6 @@ export async function promoteStudents(
   return { ok: true, count: candidates.length };
 }
 
-export type TransferStudentBranchResult =
-  | { ok: true; student: Student; syncedAccountId?: string | null }
-  | { ok: false; code: StudentServiceErrorCode; message: string };
-
 export async function transferStudentBranch(
   id: string,
   input: TransferBranchInput,
@@ -822,7 +806,7 @@ export async function transferStudentBranch(
     return { ok: false, code: "NOT_FOUND", message: "Student not found." };
   }
   const current = store[i];
-  const fromBranch = resolveBranch(current.branch);
+  const fromBranch = resolveStudentBranch(current.branch);
   if (!checked.data.allowedBranches.includes(fromBranch)) {
     return {
       ok: false,
@@ -927,10 +911,6 @@ export async function transferStudentBranch(
   };
 }
 
-export type WithdrawStudentResult =
-  | { ok: true; student: Student }
-  | { ok: false; code: StudentServiceErrorCode; message: string };
-
 export async function withdrawStudent(
   id: string,
   input: WithdrawStudentInput,
@@ -965,13 +945,6 @@ export async function withdrawStudent(
   };
   return { ok: true, student: store[i] };
 }
-
-export type GuardianOption = {
-  id: string;
-  name: string;
-  phone: string;
-  studentCount: number;
-};
 
 export async function searchGuardians(
   query: string | undefined,
@@ -1016,20 +989,6 @@ export async function searchGuardians(
     .sort((a, b) => a.name.localeCompare(b.name));
   return { ok: true, data: options };
 }
-
-export type ParentSummary = {
-  id: string;
-  name: string;
-  phone: string;
-  children: {
-    id: string;
-    name: string;
-    admissionNo: string;
-    className: string;
-    section: string;
-    withdrawnAt?: string | null;
-  }[];
-};
 
 export async function getParentsList(
   scope: StudentScope,
@@ -1080,17 +1039,6 @@ export async function getParentsList(
 }
 
 export const REGISTER_GENDERS = studentSchema.shape.gender.options;
-export type RegisterGender = (typeof REGISTER_GENDERS)[number];
-export type RegisterCategoryKey = StudentCategory | "Not set";
-
-export type StudentRegisterRow = {
-  key: string;
-  className: string;
-  section: string;
-  total: number;
-  genders: Record<RegisterGender, number>;
-  categories: Record<RegisterCategoryKey, number>;
-};
 
 function createEmptyGenders(): Record<RegisterGender, number> {
   const counts = {} as Record<RegisterGender, number>;
@@ -1131,7 +1079,7 @@ export async function getStudentRegisters(
     if (student.deletedAt || student.withdrawnAt) continue;
     if (!studentBelongsToOrg(student, checked.data.organizationId)) continue;
     if (!isBranchAllowed(student, checked.data.allowedBranches)) continue;
-    if (branch && resolveBranch(student.branch) !== branch) continue;
+    if (branch && resolveStudentBranch(student.branch) !== branch) continue;
 
     const key = `${student.className}::${student.section}`;
     let row = map.get(key);

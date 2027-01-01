@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight } from "lucide-react";
+import { z } from "zod";
 
 import { Button } from "@/components/atoms/button";
 import { Checkbox } from "@/components/atoms/checkbox";
@@ -20,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/molecules/dialog";
 import { transferStudentBranchAction } from "@/app/(dashboard)/students/actions";
+import { nativeSelectClassName } from "@/lib/native-select";
 import {
   DEMO_BRANCHES,
   getTodayIsoDate,
@@ -28,8 +30,26 @@ import {
 } from "@/schemas/students/student.schema";
 import type { Student, StudentBranch } from "@/types/students/student.types";
 
-const selectCls =
-  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
+const selectCls = nativeSelectClassName({
+  variant: "field",
+  invalid: "light",
+});
+
+const transferBranchFormSchema = transferBranchSchema.extend({
+  clearance: z.object({
+    fees: z
+      .boolean()
+      .pipe(z.literal(true, { message: "Confirm Fees clearance." })),
+    library: z
+      .boolean()
+      .pipe(z.literal(true, { message: "Confirm Library clearance." })),
+    inventory: z
+      .boolean()
+      .pipe(z.literal(true, { message: "Confirm Inventory clearance." })),
+  }),
+});
+
+type TransferBranchFormValues = z.input<typeof transferBranchFormSchema>;
 
 const TRANSFER_FIELD_KEYS = [
   "targetBranch",
@@ -74,16 +94,16 @@ export function TransferBranchDialog({
     setError,
     clearErrors,
     formState: { errors },
-  } = useForm<TransferBranchInput>({
-    resolver: zodResolver(transferBranchSchema),
+  } = useForm<TransferBranchFormValues, unknown, TransferBranchInput>({
+    resolver: zodResolver(transferBranchFormSchema),
     defaultValues: {
       targetBranch: availableTargets[0] ?? DEMO_BRANCHES[0],
       transferredAt: maxDate,
       reason: "",
       clearance: {
-        fees: false as unknown as true,
-        library: false as unknown as true,
-        inventory: false as unknown as true,
+        fees: false,
+        library: false,
+        inventory: false,
       },
     },
   });

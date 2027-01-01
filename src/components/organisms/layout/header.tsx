@@ -1,11 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { useTheme } from "@teispace/next-themes";
-import { Bell, Sun, Moon, User } from "lucide-react";
+import { Bell, User } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar";
+import { LiveClock } from "@/components/molecules/live-clock";
+import { ThemeToggle } from "@/components/molecules/theme-toggle";
 import { SidebarTrigger } from "@/components/organisms/layout/sidebar";
 import { GlobalSearch } from "@/components/organisms/search/global-search";
 import {
@@ -20,13 +20,7 @@ import {
 import { logoutAction } from "@/app/(auth)/actions";
 import { ROLES } from "@/constants/rbac";
 import { useCurrentUser } from "@/hooks/use-permission";
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+import { getInitials } from "@/lib/format";
 
 const control =
   "h-9 rounded-lg border bg-card px-3 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -34,16 +28,8 @@ const control =
 const iconButton =
   "relative flex size-9 items-center justify-center rounded-lg border bg-card text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
-const subscribeClock = (onStoreChange: () => void) => {
-  const timer = setInterval(onStoreChange, 1000);
-  return () => clearInterval(timer);
-};
-const getClockSnapshot = () => Math.floor(Date.now() / 1000);
-const getClockServerSnapshot = () => null;
-
 export function Header() {
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
   const user = useCurrentUser();
 
   async function handleLogout() {
@@ -51,14 +37,7 @@ export function Header() {
     router.replace("/login?reason=logout");
     router.refresh();
   }
-  const timestamp = useSyncExternalStore(
-    subscribeClock,
-    getClockSnapshot,
-    getClockServerSnapshot,
-  );
-  const now = timestamp !== null ? new Date(timestamp * 1000) : null;
 
-  const isDark = now !== null && theme === "dark";
   const displayName = user?.name.trim() || "Not signed in";
   const primaryRoleId = user?.roles[0];
   const primaryRoleLabel = primaryRoleId ? ROLES[primaryRoleId]?.label : undefined;
@@ -90,14 +69,7 @@ export function Header() {
           <option value="2026-27">Session 2026-27</option>
         </select>
 
-        {now && (
-          <div className="hidden text-right text-xs leading-tight xl:block">
-            <p className="font-semibold">
-              {now.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })}
-            </p>
-            <p className="text-muted-foreground">{now.toLocaleTimeString("en-IN")}</p>
-          </div>
-        )}
+        <LiveClock />
 
         <button
           type="button"
@@ -109,15 +81,7 @@ export function Header() {
           <Bell className="size-4" aria-hidden="true" />
         </button>
 
-        <button
-          type="button"
-          onClick={() => setTheme(isDark ? "light" : "dark")}
-          disabled={!now}
-          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-          className={iconButton}
-        >
-          {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-        </button>
+        <ThemeToggle className={iconButton} />
 
         <DropdownMenu>
           <DropdownMenuTrigger

@@ -33,7 +33,9 @@ import {
 import { Separator } from "@/components/atoms/separator";
 import { PERMISSIONS } from "@/constants/rbac";
 import { useCurrentUser } from "@/hooks/use-permission";
+import { getInitials } from "@/lib/format";
 import { hasAnyPermission, hasPermission, hasRole } from "@/lib/rbac";
+import { canManageStudentBranch } from "@/lib/student-access";
 import { cn } from "@/lib/utils";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import type { AuthUser } from "@/types/rbac/rbac.types";
@@ -44,43 +46,10 @@ import { StudentFormDialog } from "./student-form-dialog";
 import { TransferBranchDialog } from "./transfer-branch-dialog";
 import { WithdrawStudentDialog } from "./withdraw-student-dialog";
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "ST";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-
-const STUDENTS_MANAGE_PERMISSIONS = [
-  PERMISSIONS.STUDENTS_FULL_ACCESS,
-  PERMISSIONS.STUDENTS_MANAGE,
-] as const;
-
 const STUDENTS_TRANSFER_PERMISSIONS = [
   PERMISSIONS.STUDENTS_FULL_ACCESS,
   PERMISSIONS.STUDENTS_APPROVE_TRANSFER,
 ] as const;
-
-function canManageStudentBranch(
-  user: AuthUser | null,
-  branch: StudentBranch,
-): boolean {
-  if (!user || !hasAnyPermission(user, STUDENTS_MANAGE_PERMISSIONS)) {
-    return false;
-  }
-  if (hasRole(user, "SUPER_GROUP_ADMIN")) {
-    return (user.authorizedBranchIds ?? []).includes(branch);
-  }
-  if (hasPermission(user, PERMISSIONS.STUDENTS_MANAGE)) {
-    return Boolean(
-      user.branchId &&
-        DEMO_BRANCHES.includes(user.branchId as StudentBranch) &&
-        user.branchId === branch,
-    );
-  }
-  return false;
-}
 
 function canApproveStudentTransferForBranch(
   user: AuthUser | null,
@@ -167,7 +136,7 @@ export function StudentProfile({
           <div className="flex min-w-0 items-center gap-4">
             <Avatar size="lg" className="size-14 shrink-0">
               <AvatarFallback className="bg-navy-800 text-base font-semibold text-white">
-                {getInitials(student.name)}
+                {getInitials(student.name, "ST")}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 space-y-1">

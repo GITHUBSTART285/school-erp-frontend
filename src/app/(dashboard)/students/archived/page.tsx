@@ -8,10 +8,10 @@ import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
 import { UnauthorizedState } from "@/components/molecules/unauthorized-state";
 import { ArchivedStudents } from "@/components/organisms/students/archived-students";
-import { PERMISSIONS } from "@/constants/rbac";
 import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
 import { hasAnyPermission } from "@/lib/rbac";
+import { STUDENTS_MANAGE_PERMISSIONS } from "@/lib/student-access";
 import {
   getArchivedStudents,
   resolveStudentScope,
@@ -20,11 +20,6 @@ import {
 export const metadata: Metadata = {
   title: "Archived Students",
 };
-
-const STUDENTS_MANAGE_PERMISSIONS = [
-  PERMISSIONS.STUDENTS_FULL_ACCESS,
-  PERMISSIONS.STUDENTS_MANAGE,
-] as const;
 
 async function ArchivedStudentsContent() {
   await connection();

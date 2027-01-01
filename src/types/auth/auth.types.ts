@@ -1,3 +1,4 @@
+import type { ActionResult } from "@/types/action-result";
 import type { AuthUser } from "@/types/rbac/rbac.types";
 
 /**
@@ -30,7 +31,7 @@ export type AuthMessageResult =
 
 export type AuthFormActionResult =
   | { ok: true; message: string }
-  | { ok: false; message: string; fieldErrors?: Record<string, string> };
+  | Extract<ActionResult, { ok: false }>;
 
 /**
  * Expected payload shape returned by the future backend session check endpoint.

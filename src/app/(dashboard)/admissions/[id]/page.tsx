@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { AlertTriangle } from "lucide-react";
 
 import { Card, CardContent, CardHeader } from "@/components/atoms/card";
 import { Separator } from "@/components/atoms/separator";
@@ -11,7 +12,10 @@ import { AdmissionDetail } from "@/components/organisms/admissions/admission-det
 import { getPostLoginRoute } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/auth-session";
 import { canAccessRoute } from "@/lib/rbac";
-import { getAdmissionById } from "@/services/admissions/admissions.queries";
+import {
+  getAdmissionById,
+  resolveAdmissionScope,
+} from "@/services/admissions/admissions.queries";
 
 export const metadata: Metadata = {
   title: "Enquiry Details",
@@ -38,14 +42,82 @@ async function AdmissionDetailContent({ params }: { params: Params }) {
     );
   }
 
-  const { id } = await params;
-  const enquiry = await getAdmissionById(id);
+  const scopeRes = resolveAdmissionScope(user);
+  if (!scopeRes.ok) {
+    if (scopeRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Admissions service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {scopeRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Admissions access restricted"
+          description={scopeRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
 
-  if (!enquiry) {
+  const { id } = await params;
+  const enquiryRes = await getAdmissionById(id, scopeRes.data);
+
+  if (!enquiryRes.ok) {
+    if (enquiryRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Admissions service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {enquiryRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    if (enquiryRes.code === "FORBIDDEN") {
+      return (
+        <div className="space-y-component py-4">
+          <UnauthorizedState
+            title="Admissions access restricted"
+            description={enquiryRes.message}
+            backHref={getPostLoginRoute(user)}
+            backLabel="Go to your workspace"
+          />
+        </div>
+      );
+    }
     notFound();
   }
 
-  return <AdmissionDetail enquiry={enquiry} />;
+  return <AdmissionDetail enquiry={enquiryRes.data} />;
 }
 
 function DetailSkeleton() {

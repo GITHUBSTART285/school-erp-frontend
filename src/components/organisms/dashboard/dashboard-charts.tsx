@@ -21,10 +21,10 @@ import { Panel } from "@/components/molecules/panel";
 import type { DashboardCharts } from "@/types/dashboard/dashboard.types";
 
 const GRID = "var(--border)";
-const BLUE = "#2f5bd8";
-const GREEN = "#059669";
-const PURPLE = "#7c3aed";
-const ORANGE = "#ea580c";
+const BLUE = "var(--info)";
+const GREEN = "var(--success)";
+const PURPLE = "var(--chart-1)";
+const ORANGE = "var(--warning)";
 
 const axis = {
   tickLine: false,
@@ -45,9 +45,19 @@ const tooltipProps = {
   },
 };
 
-function Chart({ children }: { children: React.ReactElement }) {
+function Chart({
+  label,
+  children,
+}: {
+  label?: string;
+  children: React.ReactElement;
+}) {
   return (
-    <div className="h-56 min-w-0">
+    <div
+      className="h-56 min-w-0"
+      role={label ? "img" : undefined}
+      aria-label={label}
+    >
       <ResponsiveContainer width="100%" height="100%">
         {children}
       </ResponsiveContainer>
@@ -63,6 +73,8 @@ type AreaPanelProps = {
   name: string;
   color: string;
   id: string;
+  label?: string;
+  summaryItems?: string[];
   yDomain?: [number, number];
   unit?: string;
   yWidth?: number;
@@ -76,13 +88,15 @@ function AreaPanel({
   name,
   color,
   id,
+  label,
+  summaryItems,
   yDomain,
   unit,
   yWidth = 32,
 }: AreaPanelProps) {
   return (
     <Panel title={title} action={action}>
-      <Chart>
+      <Chart label={label}>
         <AreaChart data={data}>
           <defs>
             <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
@@ -113,6 +127,13 @@ function AreaPanel({
           />
         </AreaChart>
       </Chart>
+      {summaryItems && summaryItems.length > 0 ? (
+        <ul className="sr-only">
+          {summaryItems.map((text, index) => (
+            <li key={index}>{text}</li>
+          ))}
+        </ul>
+      ) : null}
     </Panel>
   );
 }
@@ -156,6 +177,10 @@ export function TrendCharts({ data }: { data: DashboardCharts }) {
           name="Present"
           color={GREEN}
           id="attendance-trend"
+          label="Attendance trend area chart"
+          summaryItems={data.attendance.map(
+            (item) => `${item.day}: ${item.value}% present`,
+          )}
           yDomain={[0, 100]}
           unit="%"
           yWidth={42}
@@ -169,25 +194,34 @@ export function TrendCharts({ data }: { data: DashboardCharts }) {
             description="Monthly fee collection figures are not available yet."
           />
         ) : (
-          <Chart>
-            <BarChart data={data.fees}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke={GRID}
-              />
-              <XAxis dataKey="month" {...axis} />
-              <YAxis width={42} {...axis} />
-              <Tooltip {...tooltipProps} />
-              <Bar
-                dataKey="amount"
-                name="Fee collection (₹ lakh)"
-                fill={BLUE}
-                radius={[6, 6, 0, 0]}
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </Chart>
+          <>
+            <Chart label="Monthly fee collection bar chart">
+              <BarChart data={data.fees}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke={GRID}
+                />
+                <XAxis dataKey="month" {...axis} />
+                <YAxis width={42} {...axis} />
+                <Tooltip {...tooltipProps} />
+                <Bar
+                  dataKey="amount"
+                  name="Fee collection (₹ lakh)"
+                  fill={BLUE}
+                  radius={[6, 6, 0, 0]}
+                  isAnimationActive={false}
+                />
+              </BarChart>
+            </Chart>
+            <ul className="sr-only">
+              {data.fees.map((item) => (
+                <li key={item.month}>
+                  {item.month}: ₹{item.amount} lakh
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Panel>
     </div>
@@ -251,33 +285,43 @@ export function BranchComparison({
           </ul>
         </div>
       ) : (
-        <Chart>
-          <BarChart data={data}>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke={GRID}
-            />
-            <XAxis dataKey="branchName" {...axis} />
-            <YAxis width={42} {...axis} />
-            <Tooltip {...tooltipProps} />
-            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            <Bar
-              dataKey="students"
-              name="Students"
-              fill={BLUE}
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
-            <Bar
-              dataKey="attendance"
-              name="Attendance %"
-              fill={GREEN}
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </Chart>
+        <>
+          <Chart label="Branch comparison bar chart">
+            <BarChart data={data}>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke={GRID}
+              />
+              <XAxis dataKey="branchName" {...axis} />
+              <YAxis width={42} {...axis} />
+              <Tooltip {...tooltipProps} />
+              <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+              <Bar
+                dataKey="students"
+                name="Students"
+                fill={BLUE}
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={false}
+              />
+              <Bar
+                dataKey="attendance"
+                name="Attendance %"
+                fill={GREEN}
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </Chart>
+          <ul className="sr-only">
+            {data.map((branch) => (
+              <li key={branch.branchId}>
+                {branch.branchName}: {branch.students ?? "N/A"} students,{" "}
+                {branch.attendance ?? "N/A"}% attendance
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Panel>
   );
@@ -302,30 +346,39 @@ export function AdmissionsFunnel({
           </p>
         </div>
       ) : (
-        <Chart>
-          <BarChart data={data} layout="vertical" margin={{ left: 12, right: 16 }}>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              horizontal={false}
-              stroke={GRID}
-            />
-            <XAxis type="number" allowDecimals={false} {...axis} />
-            <YAxis
-              type="category"
-              dataKey="stage"
-              width={118}
-              {...axis}
-            />
-            <Tooltip {...tooltipProps} />
-            <Bar
-              dataKey="count"
-              name="Enquiries"
-              fill={PURPLE}
-              radius={[0, 6, 6, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </Chart>
+        <>
+          <Chart label="Admission conversion funnel bar chart">
+            <BarChart data={data} layout="vertical" margin={{ left: 12, right: 16 }}>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                horizontal={false}
+                stroke={GRID}
+              />
+              <XAxis type="number" allowDecimals={false} {...axis} />
+              <YAxis
+                type="category"
+                dataKey="stage"
+                width={118}
+                {...axis}
+              />
+              <Tooltip {...tooltipProps} />
+              <Bar
+                dataKey="count"
+                name="Enquiries"
+                fill={PURPLE}
+                radius={[0, 6, 6, 0]}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </Chart>
+          <ul className="sr-only">
+            {data.map((item) => (
+              <li key={item.stage}>
+                {item.stage}: {item.count} enquiries
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Panel>
   );
@@ -344,46 +397,57 @@ export function FinanceCashflow({
           description="Monthly fee collection vs. expense figures are not available yet."
         />
       ) : (
-        <Chart>
-          <BarChart data={data}>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke={GRID}
-            />
-            <XAxis dataKey="month" {...axis} />
-            <YAxis
-              width={55}
-              tickFormatter={(value: number) =>
-                value >= 100000
-                  ? `₹${(value / 100000).toFixed(1)}L`
-                  : `₹${value}`
-              }
-              {...axis}
-            />
-            <Tooltip
-              {...tooltipProps}
-              formatter={(value) =>
-                `₹${Number(value).toLocaleString("en-IN")}`
-              }
-            />
-            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            <Bar
-              dataKey="income"
-              name="Fee collection"
-              fill={GREEN}
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
-            <Bar
-              dataKey="expenses"
-              name="Expenses"
-              fill={ORANGE}
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </Chart>
+        <>
+          <Chart label="Monthly fee versus expense cashflow bar chart">
+            <BarChart data={data}>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke={GRID}
+              />
+              <XAxis dataKey="month" {...axis} />
+              <YAxis
+                width={55}
+                tickFormatter={(value: number) =>
+                  value >= 100000
+                    ? `₹${(value / 100000).toFixed(1)}L`
+                    : `₹${value}`
+                }
+                {...axis}
+              />
+              <Tooltip
+                {...tooltipProps}
+                formatter={(value) =>
+                  `₹${Number(value).toLocaleString("en-IN")}`
+                }
+              />
+              <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+              <Bar
+                dataKey="income"
+                name="Fee collection"
+                fill={GREEN}
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={false}
+              />
+              <Bar
+                dataKey="expenses"
+                name="Expenses"
+                fill={ORANGE}
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </Chart>
+          <ul className="sr-only">
+            {data.map((item) => (
+              <li key={item.month}>
+                {item.month}: fee collection ₹
+                {item.income.toLocaleString("en-IN")}, expenses ₹
+                {item.expenses.toLocaleString("en-IN")}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Panel>
   );
@@ -397,7 +461,11 @@ export function ClassDistribution({
   return (
     <Panel title="Class distribution" action="DEMO DATA · By level">
       <div className="flex items-center gap-4">
-        <div className="size-36 shrink-0">
+        <div
+          className="size-36 shrink-0"
+          role="img"
+          aria-label="Class distribution pie chart"
+        >
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -424,6 +492,7 @@ export function ClassDistribution({
               <span
                 className="size-2.5 rounded-sm"
                 style={{ background: item.color }}
+                aria-hidden="true"
               />
               {item.name} · {item.value}%
             </li>
@@ -447,33 +516,42 @@ export function ExamPerformance({
           description="Class-wise examination results are not available yet for the selected term."
         />
       ) : (
-        <Chart>
-          <BarChart data={data}>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke={GRID}
-            />
-            <XAxis dataKey="name" {...axis} />
-            <YAxis domain={[0, 100]} width={42} {...axis} />
-            <Tooltip {...tooltipProps} />
-            <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
-            <Bar
-              dataKey="appeared"
-              name="Appeared"
-              fill={BLUE}
-              radius={[3, 3, 0, 0]}
-              isAnimationActive={false}
-            />
-            <Bar
-              dataKey="pass"
-              name="Pass %"
-              fill={GREEN}
-              radius={[3, 3, 0, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </Chart>
+        <>
+          <Chart label="Exam performance bar chart">
+            <BarChart data={data}>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke={GRID}
+              />
+              <XAxis dataKey="name" {...axis} />
+              <YAxis domain={[0, 100]} width={42} {...axis} />
+              <Tooltip {...tooltipProps} />
+              <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
+              <Bar
+                dataKey="appeared"
+                name="Appeared"
+                fill={BLUE}
+                radius={[3, 3, 0, 0]}
+                isAnimationActive={false}
+              />
+              <Bar
+                dataKey="pass"
+                name="Pass %"
+                fill={GREEN}
+                radius={[3, 3, 0, 0]}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </Chart>
+          <ul className="sr-only">
+            {data.map((item) => (
+              <li key={item.name}>
+                {item.name}: {item.appeared} appeared, {item.pass}% pass
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Panel>
   );

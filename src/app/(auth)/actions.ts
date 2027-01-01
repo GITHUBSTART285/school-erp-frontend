@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { zodIssuesToFieldErrors } from "@/lib/validation";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -38,15 +39,10 @@ export async function initialSetupAction(
 
   const parsed = initialSetupSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       message: "Please fix the highlighted fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -122,15 +118,10 @@ export async function forgotPasswordAction(
 ): Promise<AuthFormActionResult> {
   const parsed = forgotPasswordSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       message: parsed.error.issues[0]?.message ?? "Enter a valid email address.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -158,15 +149,10 @@ export async function resetPasswordAction(
 
   const parsed = resetPasswordSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       message: parsed.error.issues[0]?.message ?? "Please check the password fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 

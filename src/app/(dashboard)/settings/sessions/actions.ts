@@ -6,11 +6,15 @@ import { getCurrentUser } from "@/lib/auth-session";
 import { hasRole } from "@/lib/rbac";
 import { getDevSessionToken } from "@/services/dev/dev-auth.service";
 import { revokeOrganizationSession } from "@/services/users/session-management.service";
+import type { ActionResult } from "@/types/action-result";
 import type { OrganizationErrorCode } from "@/types/organization/organization.types";
 
 export type SessionActionResult =
   | { ok: true; message: string }
-  | { ok: false; code?: OrganizationErrorCode; message: string };
+  | Omit<
+      Extract<ActionResult<undefined, OrganizationErrorCode>, { ok: false }>,
+      "fieldErrors"
+    >;
 
 export async function revokeSessionAction(
   sessionId: string,

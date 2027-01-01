@@ -1,4 +1,4 @@
-﻿import { formatLakh } from "@/lib/format";
+import { formatLakh } from "@/lib/format";
 import type { DashboardSummary } from "@/types/dashboard/dashboard.types";
 
 const CIRCUMFERENCE = 2 * Math.PI * 40;
@@ -35,25 +35,25 @@ export function HeroCards({ data }: { data: DashboardSummary }) {
       <section className="flex items-center gap-5 rounded-2xl border bg-card p-5 shadow-sm">
         <svg viewBox="0 0 100 100" className="size-28 shrink-0" role="img" aria-label={`${fees.percent} percent of fees collected`}>
           <g fill="none" strokeWidth="13" transform="rotate(-90 50 50)">
-            <circle cx="50" cy="50" r="40" stroke="#eee9de" />
+            <circle cx="50" cy="50" r="40" stroke="var(--border)" />
             <circle
               cx="50"
               cy="50"
               r="40"
-              stroke="#2f5bd8"
+              stroke="var(--info)"
               strokeLinecap="round"
            strokeDasharray={`${(fees.percent / 100) * CIRCUMFERENCE} ${CIRCUMFERENCE}`}
               
             />
           </g>
-          <text x="50" y="56" textAnchor="middle" fontSize="18" fontWeight="700" fill="#14213d">
+          <text x="50" y="56" textAnchor="middle" fontSize="18" fontWeight="700" fill="var(--foreground)">
             {fees.percent}%
           </text>
         </svg>
         <div>
           <p className="text-sm text-muted-foreground">Fee collected this term</p>
           <p className="font-display text-3xl font-semibold">{formatLakh(fees.collected)}</p>
-          <p className="text-sm font-semibold text-red-700">{formatLakh(fees.pending)} pending</p>
+          <p className="text-sm font-semibold text-red-700 dark:text-red-400">{formatLakh(fees.pending)} pending</p>
         </div>
       </section>
     </div>

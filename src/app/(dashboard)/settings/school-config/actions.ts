@@ -13,17 +13,13 @@ import {
   updateCentralSettings,
   upsertBranchPolicyOverride,
 } from "@/services/settings/school-config.service";
+import type { ActionResult } from "@/types/action-result";
 import type { OrganizationErrorCode } from "@/types/organization/organization.types";
 import type { AuthUser } from "@/types/rbac/rbac.types";
 
 export type SchoolConfigActionResult<T = unknown> =
   | { ok: true; data: T; message: string }
-  | {
-      ok: false;
-      code?: OrganizationErrorCode;
-      message: string;
-      fieldErrors?: Record<string, string>;
-    };
+  | Extract<ActionResult<T, OrganizationErrorCode>, { ok: false }>;
 
 async function requireOrgOwner(): Promise<
   | { ok: true; user: AuthUser }

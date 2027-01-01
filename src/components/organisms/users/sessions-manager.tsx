@@ -23,20 +23,8 @@ import {
   DialogTitle,
 } from "@/components/molecules/dialog";
 import { ROLES } from "@/constants/rbac";
-import type { DevSessionSummary } from "@/services/dev/dev-auth.store";
-
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
+import { formatDateTime } from "@/lib/format";
+import type { DevSessionSummary } from "@/types/users/user-management.types";
 
 export function SessionsManager({
   sessions,
@@ -169,7 +157,7 @@ export function SessionsManager({
                       {session.sessionId}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-muted-foreground">
-                      {formatTimestamp(session.expiresAt)}
+                      {formatDateTime(session.expiresAt)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">
                       <Button

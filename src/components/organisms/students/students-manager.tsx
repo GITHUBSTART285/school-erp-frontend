@@ -1,13 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Archive,
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   FileSpreadsheet,
   Pencil,
@@ -24,61 +21,24 @@ import { Badge } from "@/components/atoms/badge";
 import { Button, buttonVariants } from "@/components/atoms/button";
 import { Card } from "@/components/atoms/card";
 import { OverviewStat } from "@/components/molecules/overview-stat";
+import { TableEmptyState } from "@/components/molecules/table-empty-state";
+import { TablePagination } from "@/components/molecules/table-pagination";
 import { Input } from "@/components/atoms/input";
-import { PERMISSIONS } from "@/constants/rbac";
 import { useCurrentUser } from "@/hooks/use-permission";
+import { useUrlQuerySync } from "@/hooks/use-url-query-sync";
+import { getInitials } from "@/lib/format";
+import { canAccessRoute } from "@/lib/rbac";
 import {
-  canAccessRoute,
-  hasAnyPermission,
-  hasPermission,
-  hasRole,
-} from "@/lib/rbac";
+  canManageStudentBranch,
+  resolveStudentBranch,
+} from "@/lib/student-access";
 import { cn } from "@/lib/utils";
 import { CLASS_NAMES, DEMO_BRANCHES } from "@/schemas/students/student.schema";
-import type { StudentPage } from "@/services/students/students.service";
-import type { AuthUser } from "@/types/rbac/rbac.types";
+import type { StudentPage } from "@/types/students/student-service.types";
 import type { Student, StudentBranch } from "@/types/students/student.types";
 import { DeleteStudentDialog } from "./delete-student-dialog";
 import { PromoteStudentsDialog } from "./promote-students-dialog";
 import { StudentFormDialog } from "./student-form-dialog";
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "ST";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-
-
-const STUDENTS_MANAGE_PERMISSIONS = [
-  PERMISSIONS.STUDENTS_FULL_ACCESS,
-  PERMISSIONS.STUDENTS_MANAGE,
-] as const;
-
-function resolveStudentBranch(branch?: StudentBranch): StudentBranch {
-  return branch && DEMO_BRANCHES.includes(branch) ? branch : DEMO_BRANCHES[0];
-}
-
-function canManageStudentBranch(
-  user: AuthUser | null,
-  branch: StudentBranch,
-): boolean {
-  if (!user || !hasAnyPermission(user, STUDENTS_MANAGE_PERMISSIONS)) {
-    return false;
-  }
-  if (hasRole(user, "SUPER_GROUP_ADMIN")) {
-    return (user.authorizedBranchIds ?? []).includes(branch);
-  }
-  if (hasPermission(user, PERMISSIONS.STUDENTS_MANAGE)) {
-    return Boolean(
-      user.branchId &&
-        DEMO_BRANCHES.includes(user.branchId as StudentBranch) &&
-        user.branchId === branch,
-    );
-  }
-  return false;
-}
 
 export function StudentsManager({ data }: { data: StudentPage }) {
   const user = useCurrentUser();
@@ -86,13 +46,9 @@ export function StudentsManager({ data }: { data: StudentPage }) {
   const canManageAnyBranch = DEMO_BRANCHES.some((branch) =>
     canManageStudentBranch(user, branch),
   );
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [navPending, startNav] = useTransition();
+  const { params, currentQ, q, setQ, navPending, updateParams, resetSearch } =
+    useUrlQuerySync();
 
-  const paramsString = params.toString();
-  const currentQ = params.get("q") ?? "";
   const currentClass = params.get("class") ?? "all";
   const rawBranch = params.get("branch");
   const currentBranch =
@@ -100,44 +56,10 @@ export function StudentsManager({ data }: { data: StudentPage }) {
       ? rawBranch
       : "all";
 
-  const [q, setQ] = useState(currentQ);
-  const [prevUrlQ, setPrevUrlQ] = useState(currentQ);
-  const [lastSubmittedQ, setLastSubmittedQ] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
   const [deleting, setDeleting] = useState<Student | null>(null);
-
-  if (currentQ !== prevUrlQ) {
-    setPrevUrlQ(currentQ);
-    if (currentQ === lastSubmittedQ) {
-      setLastSubmittedQ(null);
-    } else {
-      setQ(currentQ);
-    }
-  }
-
-  const updateParams = useCallback(
-    (changes: Record<string, string | null>) => {
-      const next = new URLSearchParams(paramsString);
-      for (const [key, value] of Object.entries(changes)) {
-        if (value === null || value === "" || value === "all") next.delete(key);
-        else next.set(key, value);
-      }
-      const qs = next.toString();
-      startNav(() => router.replace(qs ? `${pathname}?${qs}` : pathname));
-    },
-    [paramsString, pathname, router],
-  );
-
-  useEffect(() => {
-    if (q === currentQ) return;
-    const t = setTimeout(() => {
-      setLastSubmittedQ(q);
-      updateParams({ q, page: null });
-    }, 300);
-    return () => clearTimeout(t);
-  }, [q, currentQ, updateParams]);
 
   function openAdd() {
     setEditing(null);
@@ -150,9 +72,7 @@ export function StudentsManager({ data }: { data: StudentPage }) {
   }
 
   function clearFilters() {
-    setLastSubmittedQ("");
-    setQ("");
-    updateParams({ q: null, class: null, branch: null, page: null });
+    resetSearch({ class: null, branch: null });
   }
 
   const hasFilters =
@@ -286,11 +206,7 @@ export function StudentsManager({ data }: { data: StudentPage }) {
             {q ? (
               <button
                 type="button"
-                onClick={() => {
-                  setQ("");
-                  setLastSubmittedQ("");
-                  updateParams({ q: null, page: null });
-                }}
+                onClick={() => resetSearch()}
                 aria-label="Clear search"
                 className="absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -358,40 +274,31 @@ export function StudentsManager({ data }: { data: StudentPage }) {
             </thead>
             <tbody className="divide-y divide-border">
               {data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center">
-                    <div className="mx-auto flex max-w-xs flex-col items-center gap-2.5">
-                      <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/60 text-muted-foreground">
-                        {hasFilters ? (
-                          <SearchX className="size-5" aria-hidden="true" />
-                        ) : (
-                          <Users className="size-5" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-foreground">
-                          {hasFilters ? "No matching students" : "No students found"}
-                        </p>
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          {hasFilters
-                            ? "No students match your current search or filters."
-                            : "Use the Add student button above to create the first record."}
-                        </p>
-                      </div>
-                      {hasFilters ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={clearFilters}
-                          className="mt-1 h-9 px-4"
-                        >
-                          Clear filters
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
+                <TableEmptyState
+                  colSpan={10}
+                  icon={hasFilters ? SearchX : Users}
+                  title={
+                    hasFilters ? "No matching students" : "No students found"
+                  }
+                  description={
+                    hasFilters
+                      ? "No students match your current search or filters."
+                      : "Use the Add student button above to create the first record."
+                  }
+                  action={
+                    hasFilters ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={clearFilters}
+                        className="mt-1 h-9 px-4"
+                      >
+                        Clear filters
+                      </Button>
+                    ) : null
+                  }
+                />
               ) : (
                 data.items.map((s) => {
                   const isWithdrawn = Boolean(s.withdrawnAt);
@@ -420,7 +327,7 @@ export function StudentsManager({ data }: { data: StudentPage }) {
                         <div className="flex items-center gap-2.5">
                           <Avatar className="size-8 shrink-0">
                             <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
-                              {getInitials(s.name)}
+                              {getInitials(s.name, "ST")}
                             </AvatarFallback>
                           </Avatar>
                           <Link
@@ -544,33 +451,14 @@ export function StudentsManager({ data }: { data: StudentPage }) {
             )}
           </p>
           {data.total > 0 ? (
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => updateParams({ page: String(Math.max(1, currentPage - 1)) })}
-                disabled={navPending || currentPage <= 1}
-                aria-label="Previous page"
-              >
-                <ChevronLeft aria-hidden="true" />
-                <span className="hidden sm:inline">Previous</span>
-              </Button>
-              <span className="rounded-md border bg-card px-2.5 py-1 text-xs font-medium tabular-nums text-foreground">
-                {currentPage} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => updateParams({ page: String(Math.min(totalPages, currentPage + 1)) })}
-                disabled={navPending || currentPage >= totalPages}
-                aria-label="Next page"
-              >
-                <span className="hidden sm:inline">Next</span>
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
+            <TablePagination
+              page={currentPage}
+              totalPages={totalPages}
+              disabled={navPending}
+              onPageChange={(nextPage) =>
+                updateParams({ page: String(nextPage) })
+              }
+            />
           ) : null}
         </div>
       </Card>

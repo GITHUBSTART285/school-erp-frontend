@@ -25,7 +25,7 @@ import type {
   RegisterCategoryKey,
   RegisterGender,
   StudentRegisterRow,
-} from "@/services/students/students.service";
+} from "@/types/students/student-service.types";
 import type { StudentBranch } from "@/types/students/student.types";
 
 const GENDERS = studentSchema.shape.gender.options;

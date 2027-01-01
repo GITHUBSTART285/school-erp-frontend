@@ -1,17 +1,40 @@
 import {
+  DEMO_BRANCHES,
   ENQUIRY_STATUSES,
   ENTRANCE_STATUSES,
 } from "@/schemas/admissions/admission.schema";
+import {
+  DEV_ORGANIZATION_ID,
+  isDevAuthEnabled,
+} from "@/services/dev/dev-auth.store";
 import type {
   AdmissionBranch,
   AdmissionEnquiry,
   AdmissionFollowUp,
   AdmissionInput,
+  AdmissionPage,
   EnquiryStatus,
   EnquiryType,
   EntranceStatus,
   FollowUpInput,
 } from "@/types/admissions/admission.types";
+
+export type AdmissionServiceErrorCode =
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "VALIDATION"
+  | "CONFLICT"
+  | "UNAVAILABLE";
+
+export type AdmissionServiceResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: AdmissionServiceErrorCode; message: string };
+
+export type AdmissionScope = {
+  organizationId: string;
+  allowedBranches: readonly AdmissionBranch[];
+};
 
 export type AdmissionQuery = {
   q?: string;
@@ -24,13 +47,10 @@ export type AdmissionQuery = {
   pageSize?: number;
 };
 
-export type AdmissionPage = {
-  items: AdmissionEnquiry[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-};
+export type { AdmissionPage };
+
+const UNAVAILABLE_MESSAGE =
+  "Admissions service is not connected yet. Demo storage is disabled in production.";
 
 // STATIC IN-MEMORY STORE (demo only, no seeded records).
 const g = globalThis as unknown as {
@@ -38,6 +58,68 @@ const g = globalThis as unknown as {
   __admissionSeq?: number;
 };
 const store: AdmissionEnquiry[] = (g.__admissions ??= []);
+
+function normalizeOrgId(
+  organizationId: string | null | undefined,
+): string | null {
+  if (typeof organizationId !== "string") return null;
+  const trimmed = organizationId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function validateScope(
+  scope: AdmissionScope | null | undefined,
+): AdmissionServiceResult<{
+  organizationId: string;
+  allowedBranches: AdmissionBranch[];
+}> {
+  if (!isDevAuthEnabled()) {
+    return { ok: false, code: "UNAVAILABLE", message: UNAVAILABLE_MESSAGE };
+  }
+
+  const organizationId = normalizeOrgId(scope?.organizationId);
+  if (!organizationId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "Organization identity is missing. Access denied.",
+    };
+  }
+
+  const allowedBranches = Array.from(
+    new Set(
+      (scope?.allowedBranches ?? []).filter(
+        (branch): branch is AdmissionBranch => DEMO_BRANCHES.includes(branch),
+      ),
+    ),
+  );
+  if (allowedBranches.length === 0) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "No authorized branches are assigned to your account.",
+    };
+  }
+
+  return { ok: true, data: { organizationId, allowedBranches } };
+}
+
+function enquiryBelongsToOrg(
+  enquiry: AdmissionEnquiry,
+  organizationId: string,
+): boolean {
+  const enquiryOrgId = normalizeOrgId(enquiry.organizationId);
+  if (enquiryOrgId) return enquiryOrgId === organizationId;
+  // Legacy untagged demo records are visible only to DEV_ORGANIZATION_ID in development.
+  return isDevAuthEnabled() && organizationId === DEV_ORGANIZATION_ID;
+}
+
+function isBranchAllowed(
+  enquiry: AdmissionEnquiry,
+  allowedBranches: readonly AdmissionBranch[],
+): boolean {
+  return allowedBranches.includes(enquiry.branch);
+}
 
 function resolveStatus(status?: EnquiryStatus): EnquiryStatus {
   return status && ENQUIRY_STATUSES.includes(status) ? status : "New";
@@ -50,6 +132,7 @@ function resolveEntranceStatus(status?: EntranceStatus): EntranceStatus {
 }
 
 function ensureNormalized() {
+  if (!isDevAuthEnabled()) return;
   for (let i = 0; i < store.length; i += 1) {
     const current = store[i];
     const needsStatus = !current.status || !ENQUIRY_STATUSES.includes(current.status);
@@ -80,7 +163,19 @@ function nextEnquiryNo(): string {
 
 export async function queryAdmissions(
   query: AdmissionQuery,
-): Promise<AdmissionPage> {
+  scope: AdmissionScope,
+): Promise<AdmissionServiceResult<AdmissionPage>> {
+  const valid = validateScope(scope);
+  if (!valid.ok) return valid;
+
+  if (query.branch && !valid.data.allowedBranches.includes(query.branch)) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "You are not authorized to view enquiries for this branch.",
+    };
+  }
+
   ensureNormalized();
   const rawPage = query.page ?? 1;
   const requestedPage = Number.isFinite(rawPage)
@@ -93,6 +188,8 @@ export async function queryAdmissions(
   const q = query.q?.trim().toLowerCase();
 
   const filtered = store.filter((item) => {
+    if (!enquiryBelongsToOrg(item, valid.data.organizationId)) return false;
+    if (!isBranchAllowed(item, valid.data.allowedBranches)) return false;
     if (query.branch && item.branch !== query.branch) return false;
     if (query.enquiryType && item.enquiryType !== query.enquiryType) {
       return false;
@@ -130,76 +227,131 @@ export async function queryAdmissions(
   const start = (page - 1) * pageSize;
 
   return {
-    items: filtered.slice(start, start + pageSize),
-    total,
-    page,
-    pageSize,
-    totalPages,
+    ok: true,
+    data: {
+      items: filtered.slice(start, start + pageSize),
+      total,
+      page,
+      pageSize,
+      totalPages,
+    },
   };
 }
 
 export async function getAdmissionById(
   id: string,
-): Promise<AdmissionEnquiry | null> {
+  scope: AdmissionScope,
+): Promise<AdmissionServiceResult<AdmissionEnquiry>> {
+  const valid = validateScope(scope);
+  if (!valid.ok) return valid;
+
   ensureNormalized();
-  return store.find((item) => item.id === id) ?? null;
+  const found = store.find(
+    (item) =>
+      item.id === id &&
+      enquiryBelongsToOrg(item, valid.data.organizationId) &&
+      isBranchAllowed(item, valid.data.allowedBranches),
+  );
+  if (!found) {
+    return { ok: false, code: "NOT_FOUND", message: "Enquiry not found." };
+  }
+  return { ok: true, data: found };
 }
 
 export async function createAdmission(
   input: AdmissionInput,
-): Promise<AdmissionEnquiry> {
+  scope: AdmissionScope,
+): Promise<AdmissionServiceResult<AdmissionEnquiry>> {
+  const valid = validateScope(scope);
+  if (!valid.ok) return valid;
+
+  if (!valid.data.allowedBranches.includes(input.branch)) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "You are not authorized to create enquiries in this branch.",
+    };
+  }
+
   ensureNormalized();
   const enquiry: AdmissionEnquiry = {
     ...input,
     id: crypto.randomUUID(),
     enquiryNo: nextEnquiryNo(),
+    organizationId: valid.data.organizationId,
     createdAt: new Date().toISOString(),
     status: "New",
     entranceStatus: "Not required",
     followUps: [],
   };
   store.unshift(enquiry);
-  return enquiry;
+  return { ok: true, data: enquiry };
 }
 
 export async function updateAdmission(
   id: string,
   input: AdmissionInput,
-): Promise<AdmissionEnquiry | null> {
+  scope: AdmissionScope,
+): Promise<AdmissionServiceResult<AdmissionEnquiry>> {
+  const valid = validateScope(scope);
+  if (!valid.ok) return valid;
+
   ensureNormalized();
-  const index = store.findIndex((item) => item.id === id);
-  if (index === -1) return null;
+  const index = store.findIndex(
+    (item) =>
+      item.id === id &&
+      enquiryBelongsToOrg(item, valid.data.organizationId) &&
+      isBranchAllowed(item, valid.data.allowedBranches),
+  );
+  if (index === -1) {
+    return { ok: false, code: "NOT_FOUND", message: "Enquiry not found." };
+  }
+  if (!valid.data.allowedBranches.includes(input.branch)) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "You are not authorized to move enquiries to this branch.",
+    };
+  }
+
   const current = store[index];
   store[index] = {
     ...current,
     ...input,
-    // Always preserve status, entrance status, follow-up history, and conversion state on edit.
+    // Always preserve tenant identity, status, entrance status, follow-up history, and conversion state on edit.
+    organizationId: normalizeOrgId(current.organizationId) ?? valid.data.organizationId,
     status: resolveStatus(current.status),
     entranceStatus: resolveEntranceStatus(current.entranceStatus),
     followUps: current.followUps ?? [],
     convertedStudentId: current.convertedStudentId ?? null,
     convertedAt: current.convertedAt ?? null,
   };
-  return store[index];
+  return { ok: true, data: store[index] };
 }
-
-export type AddFollowUpResult =
-  | { ok: true; enquiry: AdmissionEnquiry }
-  | { ok: false; message: string };
 
 export async function addAdmissionFollowUp(
   id: string,
   input: FollowUpInput,
-): Promise<AddFollowUpResult> {
+  scope: AdmissionScope,
+): Promise<AdmissionServiceResult<AdmissionEnquiry>> {
+  const valid = validateScope(scope);
+  if (!valid.ok) return valid;
+
   ensureNormalized();
-  const index = store.findIndex((item) => item.id === id);
+  const index = store.findIndex(
+    (item) =>
+      item.id === id &&
+      enquiryBelongsToOrg(item, valid.data.organizationId) &&
+      isBranchAllowed(item, valid.data.allowedBranches),
+  );
   if (index === -1) {
-    return { ok: false, message: "Enquiry not found." };
+    return { ok: false, code: "NOT_FOUND", message: "Enquiry not found." };
   }
   const reminderDate = input.nextReminderDate?.trim() || null;
   if (input.status === "Not interested" && reminderDate) {
     return {
       ok: false,
+      code: "VALIDATION",
       message: "Reminders are not allowed for Not interested enquiries.",
     };
   }
@@ -220,46 +372,57 @@ export async function addAdmissionFollowUp(
     // Store newest first; follow-ups cannot be edited or deleted.
     followUps: [followUp, ...(current.followUps ?? [])],
   };
-  return { ok: true, enquiry: store[index] };
+  return { ok: true, data: store[index] };
 }
-
-export type UpdateEntranceStatusResult =
-  | { ok: true; enquiry: AdmissionEnquiry }
-  | { ok: false; message: string };
 
 export async function updateAdmissionEntranceStatus(
   id: string,
   entranceStatus: EntranceStatus,
-): Promise<UpdateEntranceStatusResult> {
+  scope: AdmissionScope,
+): Promise<AdmissionServiceResult<AdmissionEnquiry>> {
+  const valid = validateScope(scope);
+  if (!valid.ok) return valid;
+
   ensureNormalized();
-  const index = store.findIndex((item) => item.id === id);
+  const index = store.findIndex(
+    (item) =>
+      item.id === id &&
+      enquiryBelongsToOrg(item, valid.data.organizationId) &&
+      isBranchAllowed(item, valid.data.allowedBranches),
+  );
   if (index === -1) {
-    return { ok: false, message: "Enquiry not found." };
+    return { ok: false, code: "NOT_FOUND", message: "Enquiry not found." };
   }
   store[index] = {
     ...store[index],
     entranceStatus,
   };
-  return { ok: true, enquiry: store[index] };
+  return { ok: true, data: store[index] };
 }
-
-export type MarkConvertedResult =
-  | { ok: true; enquiry: AdmissionEnquiry }
-  | { ok: false; message: string };
 
 export async function markAdmissionConverted(
   id: string,
   studentId: string,
-): Promise<MarkConvertedResult> {
+  scope: AdmissionScope,
+): Promise<AdmissionServiceResult<AdmissionEnquiry>> {
+  const valid = validateScope(scope);
+  if (!valid.ok) return valid;
+
   ensureNormalized();
-  const index = store.findIndex((item) => item.id === id);
+  const index = store.findIndex(
+    (item) =>
+      item.id === id &&
+      enquiryBelongsToOrg(item, valid.data.organizationId) &&
+      isBranchAllowed(item, valid.data.allowedBranches),
+  );
   if (index === -1) {
-    return { ok: false, message: "Enquiry not found." };
+    return { ok: false, code: "NOT_FOUND", message: "Enquiry not found." };
   }
   const current = store[index];
   if (current.convertedStudentId) {
     return {
       ok: false,
+      code: "CONFLICT",
       message: "This enquiry has already been converted to a student.",
     };
   }
@@ -268,7 +431,7 @@ export async function markAdmissionConverted(
     convertedStudentId: studentId,
     convertedAt: new Date().toISOString(),
   };
-  return { ok: true, enquiry: store[index] };
+  return { ok: true, data: store[index] };
 }
 
 const STAGE_LEVEL: Record<EnquiryStatus, number> = {
@@ -285,7 +448,12 @@ export type AdmissionDashboardMetrics = {
   funnel: { stage: string; count: number }[];
 };
 
-export async function getAdmissionDashboardMetrics(): Promise<AdmissionDashboardMetrics> {
+export async function getAdmissionDashboardMetrics(
+  scope: AdmissionScope,
+): Promise<AdmissionServiceResult<AdmissionDashboardMetrics>> {
+  const valid = validateScope(scope);
+  if (!valid.ok) return valid;
+
   ensureNormalized();
 
   let openEnquiries = 0;
@@ -296,6 +464,9 @@ export async function getAdmissionDashboardMetrics(): Promise<AdmissionDashboard
   let converted = 0;
 
   for (const item of store) {
+    if (!enquiryBelongsToOrg(item, valid.data.organizationId)) continue;
+    if (!isBranchAllowed(item, valid.data.allowedBranches)) continue;
+
     total += 1;
     const status = resolveStatus(item.status);
     const isConverted = Boolean(item.convertedStudentId);
@@ -318,13 +489,16 @@ export async function getAdmissionDashboardMetrics(): Promise<AdmissionDashboard
   }
 
   return {
-    openEnquiries,
-    funnel: [
-      { stage: "Total enquiries", count: total },
-      { stage: "Contacted", count: contacted },
-      { stage: "Interaction done", count: interactionDone },
-      { stage: "Confirmed", count: confirmed },
-      { stage: "Converted", count: converted },
-    ],
+    ok: true,
+    data: {
+      openEnquiries,
+      funnel: [
+        { stage: "Total enquiries", count: total },
+        { stage: "Contacted", count: contacted },
+        { stage: "Interaction done", count: interactionDone },
+        { stage: "Confirmed", count: confirmed },
+        { stage: "Converted", count: converted },
+      ],
+    },
   };
 }

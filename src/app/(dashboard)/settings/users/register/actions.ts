@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth-session";
+import { zodIssuesToFieldErrors } from "@/lib/validation";
 import {
   canAssignRolesInBranch,
   canRegisterInBranch,
@@ -28,7 +29,7 @@ import type { UserManagementErrorCode } from "@/types/users/user-management.type
  */
 export async function registerUserAction(
   raw: unknown,
-): Promise<ActionResult & { code?: UserManagementErrorCode; loginId?: string }> {
+): Promise<ActionResult<undefined, UserManagementErrorCode> & { loginId?: string }> {
   const user = await getCurrentUser();
   if (!user) {
     return {
@@ -54,16 +55,11 @@ export async function registerUserAction(
 
   const parsed = registerUserSchema.safeParse(raw);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.map(String).join(".");
-      if (key && !(key in fieldErrors)) fieldErrors[key] = issue.message;
-    }
     return {
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted fields.",
-      fieldErrors,
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 

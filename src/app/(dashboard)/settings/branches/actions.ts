@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth-session";
 import { hasRole } from "@/lib/rbac";
+import { zodIssuesToFieldErrors } from "@/lib/validation";
 import {
   branchStatusSchema,
   createBranchSchema,
@@ -22,27 +23,10 @@ import type {
 } from "@/types/organization/organization.types";
 import type { AuthUser } from "@/types/rbac/rbac.types";
 
-export type BranchActionResult<T = Branch> =
-  | { ok: true; data: T; message?: string }
-  | {
-      ok: false;
-      code?: OrganizationErrorCode;
-      message: string;
-      fieldErrors?: Record<string, string>;
-    };
-
-function toFieldErrors(
-  issues: readonly { path: readonly PropertyKey[]; message: string }[],
-): Record<string, string> {
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of issues) {
-    const key = issue.path.map(String).join(".");
-    if (key && !(key in fieldErrors)) {
-      fieldErrors[key] = issue.message;
-    }
-  }
-  return fieldErrors;
-}
+export type BranchActionResult<T = Branch> = ActionResult<
+  T,
+  OrganizationErrorCode
+>;
 
 async function requireOrgOwner(): Promise<
   | { ok: true; user: AuthUser }
@@ -113,7 +97,7 @@ export async function createBranchAction(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted branch fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -143,7 +127,7 @@ export async function updateBranchAction(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted branch fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -173,7 +157,7 @@ export async function setBranchActiveAction(
       ok: false,
       code: "VALIDATION",
       message: "Provide a valid branch status.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 

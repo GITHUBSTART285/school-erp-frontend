@@ -6,6 +6,7 @@ import {
 } from "@/services/dev/dev-auth.store";
 import type { ActionResult } from "@/types/action-result";
 import type { BranchRef } from "@/types/rbac/rbac.types";
+import type { UserManagementErrorCode } from "@/types/users/user-management.types";
 
 /**
  * Backend integration boundary for user registration.
@@ -21,7 +22,7 @@ export async function getAvailableBranches(): Promise<BranchRef[]> {
 
 export async function submitUserRegistration(
   input: RegisterUserInput,
-): Promise<ActionResult & { loginId?: string }> {
+): Promise<ActionResult<undefined, UserManagementErrorCode> & { loginId?: string }> {
   if (!isDevAuthEnabled()) {
     return {
       ok: false,

@@ -27,16 +27,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/molecules/dialog";
+import { TableEmptyState } from "@/components/molecules/table-empty-state";
+import { getInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DEMO_BRANCHES } from "@/schemas/students/student.schema";
 import type { Student } from "@/types/students/student.types";
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "ST";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function formatArchivedDate(iso?: string | null): string {
   if (!iso) return "—";
@@ -223,42 +218,33 @@ export function ArchivedStudents({ students }: { students: Student[] }) {
             </thead>
             <tbody className="divide-y divide-border">
               {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center">
-                    <div className="mx-auto flex max-w-xs flex-col items-center gap-2.5">
-                      <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/60 text-muted-foreground">
-                        {hasFilter ? (
-                          <SearchX className="size-5" aria-hidden="true" />
-                        ) : (
-                          <Archive className="size-5" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-foreground">
-                          {hasFilter
-                            ? "No matching archived students"
-                            : "No archived students"}
-                        </p>
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          {hasFilter
-                            ? "No archived students match your current search."
-                            : "Withdrawn students that are archived will appear here with their historical records preserved."}
-                        </p>
-                      </div>
-                      {hasFilter ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setQuery("")}
-                          className="mt-1 h-9 px-4"
-                        >
-                          Clear search
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
+                <TableEmptyState
+                  colSpan={9}
+                  icon={hasFilter ? SearchX : Archive}
+                  title={
+                    hasFilter
+                      ? "No matching archived students"
+                      : "No archived students"
+                  }
+                  description={
+                    hasFilter
+                      ? "No archived students match your current search."
+                      : "Withdrawn students that are archived will appear here with their historical records preserved."
+                  }
+                  action={
+                    hasFilter ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setQuery("")}
+                        className="mt-1 h-9 px-4"
+                      >
+                        Clear search
+                      </Button>
+                    ) : null
+                  }
+                />
               ) : (
                 filtered.map((student) => (
                   <tr
@@ -277,7 +263,7 @@ export function ArchivedStudents({ students }: { students: Student[] }) {
                       <div className="flex items-center gap-2.5">
                         <Avatar className="size-8 shrink-0">
                           <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
-                            {getInitials(student.name)}
+                            {getInitials(student.name, "ST")}
                           </AvatarFallback>
                         </Avatar>
                         <span className="font-medium text-foreground">

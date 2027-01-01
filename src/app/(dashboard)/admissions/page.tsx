@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { AlertTriangle } from "lucide-react";
 
 import { Card } from "@/components/atoms/card";
 import { Skeleton } from "@/components/atoms/skeleton";
@@ -17,7 +18,10 @@ import {
   ENQUIRY_TYPES,
   ENTRANCE_STATUSES,
 } from "@/schemas/admissions/admission.schema";
-import { getAdmissions } from "@/services/admissions/admissions.queries";
+import {
+  getAdmissions,
+  resolveAdmissionScope,
+} from "@/services/admissions/admissions.queries";
 import type {
   AdmissionBranch,
   EnquiryStatus,
@@ -64,6 +68,41 @@ async function AdmissionsContent({
     );
   }
 
+  const scopeRes = resolveAdmissionScope(user);
+  if (!scopeRes.ok) {
+    if (scopeRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Admissions service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {scopeRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Admissions access restricted"
+          description={scopeRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
   const sp = await searchParams;
   const rawPage = sp.page ?? "";
   const page = /^\d+$/.test(rawPage) ? Math.max(1, Number(rawPage)) : 1;
@@ -71,6 +110,20 @@ async function AdmissionsContent({
     sp.branch && DEMO_BRANCHES.includes(sp.branch as AdmissionBranch)
       ? (sp.branch as AdmissionBranch)
       : undefined;
+
+  if (branch && !scopeRes.data.allowedBranches.includes(branch)) {
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Branch access restricted"
+          description="You can only view admission enquiries belonging to your authorized branches."
+          backHref="/admissions"
+          backLabel="View your authorized enquiries"
+        />
+      </div>
+    );
+  }
+
   const enquiryType =
     sp.type && ENQUIRY_TYPES.includes(sp.type as EnquiryType)
       ? (sp.type as EnquiryType)
@@ -86,18 +139,55 @@ async function AdmissionsContent({
       ? (sp.entrance as EntranceStatus)
       : undefined;
 
-  const data = await getAdmissions({
-    q: (sp.q ?? "").slice(0, 100),
-    branch,
-    enquiryType,
-    targetClass,
-    status,
-    entranceStatus,
-    page,
-    pageSize: PAGE_SIZE,
-  });
+  const dataRes = await getAdmissions(
+    {
+      q: (sp.q ?? "").slice(0, 100),
+      branch,
+      enquiryType,
+      targetClass,
+      status,
+      entranceStatus,
+      page,
+      pageSize: PAGE_SIZE,
+    },
+    scopeRes.data,
+  );
 
-  return <AdmissionsManager data={data} />;
+  if (!dataRes.ok) {
+    if (dataRes.code === "UNAVAILABLE") {
+      return (
+        <Card className="p-6">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">Admissions service unavailable</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {dataRes.message}
+              </p>
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <div className="space-y-component py-4">
+        <UnauthorizedState
+          title="Admissions access restricted"
+          description={dataRes.message}
+          backHref={getPostLoginRoute(user)}
+          backLabel="Go to your workspace"
+        />
+      </div>
+    );
+  }
+
+  return <AdmissionsManager data={dataRes.data} />;
 }
 
 function TableSkeleton() {

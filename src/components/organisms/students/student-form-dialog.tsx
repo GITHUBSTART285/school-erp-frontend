@@ -8,6 +8,7 @@ import { Badge } from "@/components/atoms/badge";
 import { Button } from "@/components/atoms/button";
 import { Input } from "@/components/atoms/input";
 import { FormField } from "@/components/molecules/form-field";
+import { nativeSelectClassName } from "@/lib/native-select";
 import { Label } from "@/components/atoms/label";
 import {
   Dialog,
@@ -22,7 +23,7 @@ import {
 } from "@/app/(dashboard)/students/actions";
 
 import type { ActionResult } from "@/types/action-result";
-import type { GuardianOption } from "@/services/students/students.service";
+import type { GuardianOption } from "@/types/students/student-service.types";
 import {
   CLASS_NAMES,
   DEMO_BRANCHES,
@@ -33,8 +34,10 @@ import {
 } from "@/schemas/students/student.schema";
 import type { Student } from "@/types/students/student.types";
 
-const selectCls =
-  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40";
+const selectCls = nativeSelectClassName({
+  variant: "field",
+  invalid: "full",
+});
 
 function createEmptyGuardian() {
   return { id: crypto.randomUUID(), name: "", phone: "" };
@@ -102,6 +105,10 @@ export function StudentFormDialog({
   const [guardianOptions, setGuardianOptions] = useState<GuardianOption[]>([]);
   const [guardianCounts, setGuardianCounts] = useState<Record<string, number>>({});
   const [loadingGuardians, setLoadingGuardians] = useState(false);
+  const [guardianSearchError, setGuardianSearchError] = useState<string | null>(null);
+  const [guardianCountsError, setGuardianCountsError] = useState<string | null>(null);
+  const [guardianRetryKey, setGuardianRetryKey] = useState(0);
+  const [countsRetryKey, setCountsRetryKey] = useState(0);
   const submittingRef = useRef(false);
 
   const {
@@ -136,27 +143,36 @@ export function StudentFormDialog({
           counts[item.id] = item.studentCount;
         }
         setGuardianCounts(counts);
+        setGuardianCountsError(null);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (cancelled) return;
+        setGuardianCountsError("Could not load linked guardian counts.");
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [countsRetryKey]);
 
   useEffect(() => {
     if (!pickerOpen) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       setLoadingGuardians(true);
+      setGuardianSearchError(null);
       searchGuardiansAction(guardianQuery)
         .then((list) => {
           if (cancelled) return;
           setGuardianOptions(list);
+          setGuardianSearchError(null);
           setLoadingGuardians(false);
         })
         .catch(() => {
           if (cancelled) return;
           setGuardianOptions([]);
+          setGuardianSearchError(
+            "Could not search existing guardians. Please try again.",
+          );
           setLoadingGuardians(false);
         });
     }, 200);
@@ -164,7 +180,7 @@ export function StudentFormDialog({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [pickerOpen, guardianQuery]);
+  }, [pickerOpen, guardianQuery, guardianRetryKey]);
 
   function handlePickExistingGuardian(option: GuardianOption) {
     if (selectedGuardianIds.has(option.id)) return;
@@ -390,6 +406,21 @@ export function StudentFormDialog({
                   <p className="py-2 text-center text-xs text-muted-foreground">
                     Searching guardians...
                   </p>
+                ) : guardianSearchError ? (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                  >
+                    <span>{guardianSearchError}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setGuardianRetryKey((prev) => prev + 1)}
+                    >
+                      Retry
+                    </Button>
+                  </div>
                 ) : guardianOptions.length === 0 ? (
                   <p className="py-2 text-center text-xs text-muted-foreground">
                     No matching guardians found.
@@ -426,6 +457,23 @@ export function StudentFormDialog({
                     })}
                   </ul>
                 )}
+              </div>
+            ) : null}
+
+            {guardianCountsError ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+              >
+                <span>{guardianCountsError}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setCountsRetryKey((prev) => prev + 1)}
+                >
+                  Retry
+                </Button>
               </div>
             ) : null}
 

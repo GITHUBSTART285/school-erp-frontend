@@ -3,10 +3,10 @@ import {
   isDevAuthEnabled,
   listDevSessions,
   revokeDevSessionById,
-  type DevSessionSummary,
 } from "@/services/dev/dev-auth.store";
 import type { OrganizationServiceResult } from "@/types/organization/organization.types";
 import type { AuthUser } from "@/types/rbac/rbac.types";
+import type { DevSessionSummary } from "@/types/users/user-management.types";
 
 /**
  * API-ready User Session Management service boundary.

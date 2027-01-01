@@ -1,4 +1,5 @@
 import { hasRole } from "@/lib/rbac";
+import { zodIssuesToFieldErrors } from "@/lib/validation";
 import {
   branchStatusSchema,
   createBranchSchema,
@@ -48,19 +49,6 @@ import type { AuthUser } from "@/types/rbac/rbac.types";
  * - Only `SUPER_GROUP_ADMIN` with a valid non-empty `organizationId` may access or mutate.
  * - Missing `actor`, non-Super-Admin role, or missing `organizationId` fails closed.
  */
-
-function toFieldErrors(
-  issues: readonly { path: readonly PropertyKey[]; message: string }[],
-): Record<string, string> {
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of issues) {
-    const key = issue.path.map(String).join(".");
-    if (key && !(key in fieldErrors)) {
-      fieldErrors[key] = issue.message;
-    }
-  }
-  return fieldErrors;
-}
 
 function authorizeOrgOwner(
   actor: AuthUser | null,
@@ -141,7 +129,7 @@ export async function updateMyOrganization(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted organization fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -205,7 +193,7 @@ export async function createOrganizationBranch(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted branch fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -226,7 +214,7 @@ export async function updateOrganizationBranch(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted branch fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -247,7 +235,7 @@ export async function setOrganizationBranchActive(
       ok: false,
       code: "VALIDATION",
       message: "Provide a valid branch status.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -271,7 +259,7 @@ export async function createOrganizationRegion(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted region fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -292,7 +280,7 @@ export async function updateOrganizationRegion(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted region fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -312,7 +300,7 @@ export async function createOrganizationCity(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted city fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 
@@ -333,7 +321,7 @@ export async function updateOrganizationCity(
       ok: false,
       code: "VALIDATION",
       message: "Please fix the highlighted city fields.",
-      fieldErrors: toFieldErrors(parsed.error.issues),
+      fieldErrors: zodIssuesToFieldErrors(parsed.error.issues),
     };
   }
 

@@ -27,6 +27,7 @@ import { Label } from "@/components/atoms/label";
 import { Separator } from "@/components/atoms/separator";
 import { FormField } from "@/components/molecules/form-field";
 import { PasswordStrength } from "@/components/molecules/password-strength";
+import { nativeSelectClassName } from "@/lib/native-select";
 import { cn } from "@/lib/utils";
 import { ROLES, ROLE_IDS } from "@/constants/rbac";
 import {
@@ -47,9 +48,16 @@ import type {
   AssignableRegionOption,
   LinkableStudentOption,
 } from "@/types/users/user-management.types";
+import {
+  UserRoleScopeFields,
+  toggleSelectionId,
+} from "./user-role-scope-fields";
 
-const selectCls =
-  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 disabled:cursor-not-allowed disabled:opacity-50";
+const selectCls = nativeSelectClassName({
+  variant: "field",
+  invalid: "full",
+  disabledStyle: "default",
+});
 
 type RegisterUserFormProps =
   | {
@@ -139,13 +147,6 @@ export function RegisterUserForm({
       Array.isArray(watchedAssignedRegionIds) ? watchedAssignedRegionIds : [],
     [watchedAssignedRegionIds],
   );
-  const branchStudents = useMemo<readonly LinkableStudentOption[]>(() => {
-    if (!watchedBranchId) return [];
-    return linkableStudents.filter(
-      (student) => student.branch === watchedBranchId,
-    );
-  }, [linkableStudents, watchedBranchId]);
-
   const assignableRoleIds = useMemo<RoleId[]>(() => {
     if (isPreview) {
       return [...ROLE_IDS];
@@ -182,17 +183,19 @@ export function RegisterUserForm({
   }
 
   function toggleAssignedRegion(regionId: string) {
-    const next = selectedAssignedRegionIds.includes(regionId)
-      ? selectedAssignedRegionIds.filter((id) => id !== regionId)
-      : [...selectedAssignedRegionIds, regionId];
-    setValue("assignedRegionIds", next, { shouldValidate: true });
+    setValue(
+      "assignedRegionIds",
+      toggleSelectionId(selectedAssignedRegionIds, regionId),
+      { shouldValidate: true },
+    );
   }
 
   function toggleLinkedStudent(studentId: string) {
-    const next = selectedLinkedStudentIds.includes(studentId)
-      ? selectedLinkedStudentIds.filter((id) => id !== studentId)
-      : [...selectedLinkedStudentIds, studentId];
-    setValue("linkedStudentIds", next, { shouldValidate: true });
+    setValue(
+      "linkedStudentIds",
+      toggleSelectionId(selectedLinkedStudentIds, studentId),
+      { shouldValidate: true },
+    );
   }
 
   function handleBranchChange(nextBranchId: string) {
@@ -606,175 +609,27 @@ export function RegisterUserForm({
               ) : null}
             </div>
 
-            {selectedRole === "STUDENT" ? (
-              <>
-                <Separator />
-                <div className="space-y-2.5">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="reg-student-link">Linked Student</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Link this login to a student record in the selected branch.
-                    </p>
-                  </div>
-                  {branchStudents.length === 0 ? (
-                    <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-                      No students available
-                    </p>
-                  ) : (
-                    <FormField
-                      label="Student Record"
-                      htmlFor="reg-student-link"
-                      error={errors.studentId?.message}
-                    >
-                      <select
-                        id="reg-student-link"
-                        className={selectCls}
-                        aria-invalid={!!errors.studentId}
-                        aria-describedby={
-                          errors.studentId ? "reg-student-link-error" : undefined
-                        }
-                        {...register("studentId")}
-                      >
-                        <option value="">Not linked yet</option>
-                        {branchStudents.map((student) => (
-                          <option key={student.id} value={student.id}>
-                            {student.name} ({student.admissionNo} ·{" "}
-                            {student.className}-{student.section})
-                          </option>
-                        ))}
-                      </select>
-                    </FormField>
-                  )}
-                </div>
-              </>
-            ) : null}
-
-            {selectedRole === "PARENT_GUARDIAN" ? (
-              <>
-                <Separator />
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <Label>Linked Students</Label>
-                      <p className="text-xs text-muted-foreground">
-                        Select one or more authorized student records for this parent or guardian.
-                      </p>
-                    </div>
-                    <Badge variant="secondary">
-                      {selectedLinkedStudentIds.length} selected
-                    </Badge>
-                  </div>
-                  {linkableStudents.length === 0 ? (
-                    <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-                      No students available
-                    </p>
-                  ) : (
-                    <div className="grid max-h-56 gap-2 overflow-y-auto rounded-lg border bg-muted/10 p-2.5 sm:grid-cols-2">
-                      {linkableStudents.map((student) => {
-                        const checkboxId = `reg-linked-student-${student.id}`;
-                        const checked = selectedLinkedStudentIds.includes(
-                          student.id,
-                        );
-                        return (
-                          <div
-                            key={student.id}
-                            className="flex items-start gap-2.5 rounded-md border bg-background px-3 py-2"
-                          >
-                            <input
-                              id={checkboxId}
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleLinkedStudent(student.id)}
-                              className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
-                            />
-                            <Label
-                              htmlFor={checkboxId}
-                              className="cursor-pointer text-xs font-normal leading-snug"
-                            >
-                              <span className="block font-medium text-foreground">
-                                {student.name}
-                              </span>
-                              <span className="text-muted-foreground">
-                                {student.admissionNo} · {student.className}-
-                                {student.section} · {student.branch}
-                              </span>
-                            </Label>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {errors.linkedStudentIds?.message ? (
-                    <p role="alert" className="text-xs text-destructive">
-                      {errors.linkedStudentIds.message}
-                    </p>
-                  ) : null}
-                </div>
-              </>
-            ) : null}
-
-            {selectedRole === "CITY_REGIONAL_HEAD" ? (
-              <>
-                <Separator />
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <Label>Assigned Regions</Label>
-                      <p className="text-xs text-muted-foreground">
-                        Select regions this regional head may access. Leave empty to deny branch access until assigned.
-                      </p>
-                    </div>
-                    <Badge variant="secondary">
-                      {selectedAssignedRegionIds.length} selected
-                    </Badge>
-                  </div>
-                  {assignableRegions.length === 0 ? (
-                    <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-                      No regions available
-                    </p>
-                  ) : (
-                    <div className="grid max-h-56 gap-2 overflow-y-auto rounded-lg border bg-muted/10 p-2.5 sm:grid-cols-2">
-                      {assignableRegions.map((region) => {
-                        const checkboxId = `reg-region-${region.id}`;
-                        const checked = selectedAssignedRegionIds.includes(
-                          region.id,
-                        );
-                        return (
-                          <div
-                            key={region.id}
-                            className="flex items-start gap-2.5 rounded-md border bg-background px-3 py-2"
-                          >
-                            <input
-                              id={checkboxId}
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleAssignedRegion(region.id)}
-                              className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
-                            />
-                            <Label
-                              htmlFor={checkboxId}
-                              className="cursor-pointer text-xs font-normal leading-snug"
-                            >
-                              <span className="block font-medium text-foreground">
-                                {region.name}
-                              </span>
-                              <span className="text-muted-foreground">
-                                {region.code}
-                              </span>
-                            </Label>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {errors.assignedRegionIds?.message ? (
-                    <p role="alert" className="text-xs text-destructive">
-                      {errors.assignedRegionIds.message}
-                    </p>
-                  ) : null}
-                </div>
-              </>
-            ) : null}
+            <UserRoleScopeFields
+              selectedRole={selectedRole}
+              branchId={watchedBranchId}
+              linkedStudentIds={selectedLinkedStudentIds}
+              assignedRegionIds={selectedAssignedRegionIds}
+              linkableStudents={linkableStudents}
+              assignableRegions={assignableRegions}
+              studentSelectId="reg-student-link"
+              studentFieldProps={register("studentId")}
+              checkboxIdPrefix="reg"
+              selectClassName={selectCls}
+              listMaxHeightClassName="max-h-56"
+              showDescriptions
+              errors={{
+                studentId: errors.studentId?.message,
+                linkedStudentIds: errors.linkedStudentIds?.message,
+                assignedRegionIds: errors.assignedRegionIds?.message,
+              }}
+              onToggleLinkedStudent={toggleLinkedStudent}
+              onToggleAssignedRegion={toggleAssignedRegion}
+            />
 
             {serverError ? (
               <p

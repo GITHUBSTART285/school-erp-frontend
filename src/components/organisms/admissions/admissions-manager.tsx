@@ -1,17 +1,8 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-} from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  ChevronLeft,
-  ChevronRight,
   Eye,
   Pencil,
   Plus,
@@ -25,6 +16,10 @@ import { Badge } from "@/components/atoms/badge";
 import { Button, buttonVariants } from "@/components/atoms/button";
 import { Card } from "@/components/atoms/card";
 import { Input } from "@/components/atoms/input";
+import { TableEmptyState } from "@/components/molecules/table-empty-state";
+import { TablePagination } from "@/components/molecules/table-pagination";
+import { useUrlQuerySync } from "@/hooks/use-url-query-sync";
+import { nativeSelectClassName } from "@/lib/native-select";
 import { cn } from "@/lib/utils";
 import {
   CLASS_NAMES,
@@ -34,10 +29,10 @@ import {
   ENTRANCE_STATUSES,
   getTodayIsoDate,
 } from "@/schemas/admissions/admission.schema";
-import type { AdmissionPage } from "@/services/admissions/admissions.service";
 import type {
   AdmissionBranch,
   AdmissionEnquiry,
+  AdmissionPage,
   EnquiryStatus,
   EnquiryType,
   EntranceStatus,
@@ -48,8 +43,10 @@ import {
   EntranceStatusBadge,
 } from "@/components/molecules/admissions/admission-status-badge";
 
-const filterSelectCls =
-  "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-40";
+const filterSelectCls = nativeSelectClassName(
+  { variant: "filter" },
+  "sm:w-40",
+);
 
 const subscribe = () => () => {};
 const getTodaySnapshot = () => getTodayIsoDate();
@@ -65,18 +62,14 @@ function getLatestReminder(item: AdmissionEnquiry): string | null {
 }
 
 export function AdmissionsManager({ data }: { data: AdmissionPage }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [navPending, startNav] = useTransition();
+  const { params, currentQ, q, setQ, navPending, updateParams, resetSearch } =
+    useUrlQuerySync();
   const todayIst = useSyncExternalStore(
     subscribe,
     getTodaySnapshot,
     getServerTodaySnapshot,
   );
 
-  const paramsString = params.toString();
-  const currentQ = params.get("q") ?? "";
   const rawBranch = params.get("branch");
   const currentBranch =
     rawBranch && DEMO_BRANCHES.includes(rawBranch as AdmissionBranch)
@@ -99,42 +92,8 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
       ? rawEntrance
       : "all";
 
-  const [q, setQ] = useState(currentQ);
-  const [prevUrlQ, setPrevUrlQ] = useState(currentQ);
-  const [lastSubmittedQ, setLastSubmittedQ] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<AdmissionEnquiry | null>(null);
-
-  if (currentQ !== prevUrlQ) {
-    setPrevUrlQ(currentQ);
-    if (currentQ === lastSubmittedQ) {
-      setLastSubmittedQ(null);
-    } else {
-      setQ(currentQ);
-    }
-  }
-
-  const updateParams = useCallback(
-    (changes: Record<string, string | null>) => {
-      const next = new URLSearchParams(paramsString);
-      for (const [key, value] of Object.entries(changes)) {
-        if (value === null || value === "" || value === "all") next.delete(key);
-        else next.set(key, value);
-      }
-      const qs = next.toString();
-      startNav(() => router.replace(qs ? `${pathname}?${qs}` : pathname));
-    },
-    [paramsString, pathname, router],
-  );
-
-  useEffect(() => {
-    if (q === currentQ) return;
-    const timer = setTimeout(() => {
-      setLastSubmittedQ(q);
-      updateParams({ q, page: null });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [q, currentQ, updateParams]);
 
   function openAdd() {
     setEditing(null);
@@ -147,16 +106,12 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
   }
 
   function clearFilters() {
-    setLastSubmittedQ("");
-    setQ("");
-    updateParams({
-      q: null,
+    resetSearch({
       branch: null,
       type: null,
       class: null,
       status: null,
       entrance: null,
-      page: null,
     });
   }
 
@@ -253,11 +208,7 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
             {q ? (
               <button
                 type="button"
-                onClick={() => {
-                  setQ("");
-                  setLastSubmittedQ("");
-                  updateParams({ q: null, page: null });
-                }}
+                onClick={() => resetSearch()}
                 aria-label="Clear search"
                 className="absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -380,40 +331,31 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
             </thead>
             <tbody className="divide-y divide-border">
               {data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={13} className="px-4 py-8 text-center">
-                    <div className="mx-auto flex max-w-xs flex-col items-center gap-2.5">
-                      <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/60 text-muted-foreground">
-                        {hasFilters ? (
-                          <SearchX className="size-5" aria-hidden="true" />
-                        ) : (
-                          <UserPlus className="size-5" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-foreground">
-                          {hasFilters ? "No matching enquiries" : "No enquiries found"}
-                        </p>
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          {hasFilters
-                            ? "No enquiries match your current search or filters."
-                            : "Use the Add enquiry button above to create the first record."}
-                        </p>
-                      </div>
-                      {hasFilters ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={clearFilters}
-                          className="mt-1 h-9 px-4"
-                        >
-                          Clear filters
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
+                <TableEmptyState
+                  colSpan={13}
+                  icon={hasFilters ? SearchX : UserPlus}
+                  title={
+                    hasFilters ? "No matching enquiries" : "No enquiries found"
+                  }
+                  description={
+                    hasFilters
+                      ? "No enquiries match your current search or filters."
+                      : "Use the Add enquiry button above to create the first record."
+                  }
+                  action={
+                    hasFilters ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={clearFilters}
+                        className="mt-1 h-9 px-4"
+                      >
+                        Clear filters
+                      </Button>
+                    ) : null
+                  }
+                />
               ) : (
                 data.items.map((item) => {
                   const latestReminder = getLatestReminder(item);
@@ -550,39 +492,14 @@ export function AdmissionsManager({ data }: { data: AdmissionPage }) {
             )}
           </p>
           {data.total > 0 ? (
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  updateParams({ page: String(Math.max(1, currentPage - 1)) })
-                }
-                disabled={navPending || currentPage <= 1}
-                aria-label="Previous page"
-              >
-                <ChevronLeft aria-hidden="true" />
-                <span className="hidden sm:inline">Previous</span>
-              </Button>
-              <span className="rounded-md border bg-card px-2.5 py-1 text-xs font-medium tabular-nums text-foreground">
-                {currentPage} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  updateParams({
-                    page: String(Math.min(totalPages, currentPage + 1)),
-                  })
-                }
-                disabled={navPending || currentPage >= totalPages}
-                aria-label="Next page"
-              >
-                <span className="hidden sm:inline">Next</span>
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
+            <TablePagination
+              page={currentPage}
+              totalPages={totalPages}
+              disabled={navPending}
+              onPageChange={(nextPage) =>
+                updateParams({ page: String(nextPage) })
+              }
+            />
           ) : null}
         </div>
       </Card>
